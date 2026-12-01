@@ -1,0 +1,151 @@
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>文字数分割 (Discord・X・Bluesky)</title>
+  <meta content="" genre="">
+</head>
+
+<body>
+  <h1>文字数分割</h1>
+  <textarea id="input" rows="10" cols="80" placeholder="ここに貼り付け"></textarea>
+  <div>
+    <label>サービス
+      <select id="service">
+        <option value="discord">Discord (2000文字)</option>
+        <option value="x">X (280・日本語は2として数える)</option>
+        <option value="bluesky">Bluesky (300グラフェム)</option>
+      </select>
+    </label>
+  </div>
+  <div>
+    <label>上限 <input id="limit" type="number" value="2000" min="1"></label>
+  </div>
+  <div id="output"></div>
+</body>
+
+<script>
+  const input = document.getElementById("input")
+  const serviceEl = document.getElementById("service")
+  const limitEl = document.getElementById("limit")
+  const output = document.getElementById("output")
+
+  //Xの重み付け文字数 (twitter-text の範囲: 範囲内は1、それ以外は2)
+  const X_WEIGHT1 = [[0, 4351], [8192, 8205], [8208, 8223], [8242, 8247]]
+  function xCharWeight(cp) {
+    for (const [a, b] of X_WEIGHT1) {
+      if (cp >= a && cp <= b) return 1
+    }
+    return 2
+  }
+  function xWeight(unit) {
+    let w = 0
+    for (const ch of unit) w += xCharWeight(ch.codePointAt(0))
+    return w
+  }
+
+  const graphemeSegmenter = (typeof Intl !== "undefined" && Intl.Segmenter)
+    ? new Intl.Segmenter("ja", { granularity: "grapheme" })
+    : null
+  function graphemes(text) {
+    return graphemeSegmenter
+      ? Array.from(graphemeSegmenter.segment(text), (s) => s.segment)
+      : Array.from(text)
+  }
+  function codePoints(text) {
+    return Array.from(text)
+  }
+  const one = () => 1
+
+  //サービスごとの数え方 (units: 分割単位, weight: 単位の重さ)
+  const SERVICES = {
+    discord: { limit: 2000, units: codePoints, weight: one },
+    x: { limit: 280, units: codePoints, weight: xWeight },
+    bluesky: { limit: 300, units: graphemes, weight: one },
+  }
+
+  function isSpace(u) {
+    return u === " " || u === "　"
+  }
+
+  //上限を超えないように区切る (改行、次に空白を優先。どちらもなければ上限で切る)
+  function splitText(text, svc, limit) {
+    const units = svc.units(text)
+    const weights = units.map((u) => svc.weight(u))
+    const chunks = []
+    let s = 0
+    while (s < units.length) {
+      let w = 0
+      let e = s
+      while (e < units.length && w + weights[e] <= limit) {
+        w += weights[e]
+        e++
+      }
+      if (e === s) e = s + 1 //上限より重い1単位は単独で出す
+      if (e === units.length) {
+        chunks.push(units.slice(s, e).join(""))
+        break
+      }
+      let cut = -1
+      for (let i = e; i > s; i--) {
+        if (units[i - 1] === "\n") { cut = i; break }
+      }
+      if (cut === -1) {
+        for (let i = e; i > s; i--) {
+          if (isSpace(units[i - 1])) { cut = i; break }
+        }
+      }
+      if (cut === -1) cut = e
+      chunks.push(units.slice(s, cut).join(""))
+      s = cut
+    }
+    return { chunks, weights, units }
+  }
+
+  function countOf(text, svc) {
+    return svc.units(text).reduce((sum, u) => sum + svc.weight(u), 0)
+  }
+
+  function copyText(text, button) {
+    navigator.clipboard.writeText(text).then(() => {
+      button.textContent = "コピーしました"
+      setTimeout(() => { button.textContent = "コピー" }, 1000)
+    })
+  }
+
+  function render() {
+    const svc = SERVICES[serviceEl.value]
+    const limit = Math.max(1, parseInt(limitEl.value, 10) || svc.limit)
+    const chunks = splitText(input.value, svc, limit).chunks
+    output.innerHTML = ""
+    chunks.forEach((chunk, i) => {
+      const area = document.createElement("textarea")
+      area.readOnly = true
+      area.rows = 6
+      area.cols = 80
+      area.value = chunk
+
+      const info = document.createElement("div")
+      info.textContent = (i + 1) + "/" + chunks.length + " （" + countOf(chunk, svc) + "/" + limit + "）"
+
+      const button = document.createElement("button")
+      button.textContent = "コピー"
+      button.addEventListener("click", () => copyText(chunk, button))
+
+      const wrap = document.createElement("div")
+      wrap.appendChild(info)
+      wrap.appendChild(area)
+      wrap.appendChild(button)
+      output.appendChild(wrap)
+    })
+  }
+
+  serviceEl.addEventListener("change", () => {
+    limitEl.value = SERVICES[serviceEl.value].limit
+    render()
+  })
+  input.addEventListener("input", render)
+  limitEl.addEventListener("input", render)
+  render()
+</script>
+
+</html>
