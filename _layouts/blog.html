@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#00B393">
-  <link rel="stylesheet" href="./blog.css">
+  <link rel="stylesheet" href="./md/blog.css">
   <script
     type="text/x-mathjax-config">MathJax.Hub.Config({tex2jax:{inlineMath:[['\$','\$'],['\\(','\\)']],processEscapes:true},CommonHTML: {matchFontHeight:false}});</script>
   <script type="text/javascript" async
@@ -51,9 +51,11 @@
     );
   }
 
-  let sheets = document.styleSheets
-  let sheet = sheets[sheets.length - 1];
-  let elms = document.querySelectorAll("code");
+  // コードブロックだけを装飾する (インラインコードは対象外)
+  const dynamicStyle = document.createElement('style');
+  document.head.appendChild(dynamicStyle);
+  let sheet = dynamicStyle.sheet;
+  let elms = document.querySelectorAll("pre > code");
   for (let i = 0; i < elms.length; i++) {
     let elm = elms[i]
 
@@ -61,13 +63,9 @@
     // <div class="highlight">
     // <pre class="highlight">
     // <code>
-    // から「python」を抽出
-    let langName = elm
-      .parentElement
-      .parentElement
-      .parentElement
-      .className
-      .match(/language-(\S+)\s/)[1]
+    // から「shell」を抽出。言語指定が無ければ text
+    let match = elm.closest('[class*="language-"]')?.className.match(/language-(\S+)/)
+    let langName = match ? match[1] : "text"
 
     if (langName != "mermaid") {
       elm.classList.add("code")
