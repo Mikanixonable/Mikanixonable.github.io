@@ -4,3 +4,7 @@ plugins:
 highlighter: rouge
 kramdown:
   hard_wrap: true
+# エージェント向けの指示はサイトに含めない
+exclude:
+ - AGENTS.md
+ - CLAUDE.md
