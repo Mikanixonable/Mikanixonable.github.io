@@ -53,12 +53,149 @@ categories: main
 
 ### Random Gallery(クリックで詳細に飛びます)
 
-<div id="randomg"></div>
+<style>
+  .randomGallery img {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    max-height: 75vh;
+    width: auto;
+    height: auto;
+  }
+
+  .randomGallery img[hidden] {
+    display: none;
+  }
+
+  .randomGalleryControls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4em;
+  }
+
+  .randomGalleryControls select {
+    max-width: 100%;
+    padding: 0.25em;
+  }
+
+  .randomGalleryTagButton {
+    font-size: 0.85em;
+    padding: 0 0.5em;
+  }
+</style>
+
+<div id="randomg" class="randomGallery">
+  <a id="randomgLink" href="./5.html">
+    <img id="randomgImage" alt="" decoding="async" loading="lazy" hidden>
+  </a>
+  <p id="randomgMeta">作品データを読み込んでいます</p>
+  <p class="randomGalleryControls">
+    <select id="randomgTag" aria-label="タグで絞り込む">
+      <option value="">すべてのタグ</option>
+    </select>
+    <button id="randomgNext" type="button">別の作品</button>
+  </p>
+  <noscript><p><a href="./5.html">イラストランダム表示</a>はJavaScriptで動作します</p></noscript>
+</div>
+<script src="./js/illust-gallery.js"></script>
 <script>
-let randomg = document.getElementById("randomg");
-let rand = Math.floor(Math.random()*570)+1
-randomg.innerHTML = `<a href="./5.html?n=${rand}"><img src="./illusts/${rand}.png"/></a>`;
-randomg.innerHTML += `<p>No: ${rand}</p>`
+(function () {
+  const image = document.getElementById("randomgImage");
+  const link = document.getElementById("randomgLink");
+  const meta = document.getElementById("randomgMeta");
+  const tagSelect = document.getElementById("randomgTag");
+  const nextButton = document.getElementById("randomgNext");
+  let illustrations = [];
+  let current = null;
+  const missing = new Set();
+
+  function availableItems() {
+    const tag = tagSelect.value;
+    return illustrations.filter((item) => {
+      return !missing.has(item.num) && (tag === "" || item.tags.includes(tag));
+    });
+  }
+
+  function fillTags() {
+    const allOption = document.createElement("option");
+    allOption.value = "";
+    allOption.textContent = "すべてのタグ";
+    tagSelect.replaceChildren(allOption);
+
+    IllustGallery.collectTags(illustrations).forEach(({ tag, count }) => {
+      const option = document.createElement("option");
+      option.value = tag;
+      option.textContent = `${tag} (${count})`;
+      tagSelect.appendChild(option);
+    });
+  }
+
+  function appendTextMeta(parts) {
+    meta.replaceChildren();
+    parts.forEach((part, index) => {
+      if (index > 0) meta.appendChild(document.createTextNode(" "));
+      meta.appendChild(part);
+    });
+  }
+
+  function render(item) {
+    current = item;
+    const params = new URLSearchParams({ n: item.numText });
+    if (tagSelect.value) params.set("tag", tagSelect.value);
+    link.href = `./5.html?${params.toString()}`;
+    image.hidden = false;
+    image.src = `./illusts/${encodeURIComponent(item.numText)}.png`;
+    image.alt = item.title ? `No.${item.numText} ${item.title}` : `No.${item.numText}`;
+    image.width = item.width;
+    image.height = item.height;
+
+    const parts = [document.createTextNode(`No: ${item.numText}`)];
+    if (item.title) parts.push(document.createTextNode(item.title));
+    if (item.date) parts.push(document.createTextNode(item.date));
+    item.tags.forEach((tag) => {
+      const tagButton = document.createElement("button");
+      tagButton.type = "button";
+      tagButton.className = "randomGalleryTagButton";
+      tagButton.textContent = `#${tag}`;
+      tagButton.addEventListener("click", () => {
+        tagSelect.value = tag;
+        renderChoice();
+      });
+      parts.push(tagButton);
+    });
+    appendTextMeta(parts);
+  }
+
+  function renderChoice() {
+    const candidates = availableItems();
+    const selected = IllustGallery.chooseRandom(candidates, current && current.num);
+    if (!selected) {
+      current = null;
+      image.hidden = true;
+      meta.textContent = "このタグの作品はありません";
+      return;
+    }
+    render(selected);
+  }
+
+  image.addEventListener("error", () => {
+    if (!current) return;
+    missing.add(current.num);
+    renderChoice();
+  });
+  tagSelect.addEventListener("change", renderChoice);
+  nextButton.addEventListener("click", renderChoice);
+
+  IllustGallery.load("./json/illust.csv").then((items) => {
+    illustrations = items.filter((item) => IllustGallery.hasImage(item) && item.num > 0);
+    fillTags();
+    renderChoice();
+  }).catch((error) => {
+    console.error("作品データの読み込みエラー:", error);
+    meta.textContent = "作品データを読み込めませんでした";
+  });
+})();
 </script>
 
 ## コンテンツ

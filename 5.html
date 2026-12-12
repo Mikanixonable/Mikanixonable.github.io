@@ -1,11 +1,12 @@
-<html>
+<!doctype html>
+<html lang="ja">
 
 <head>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>イラストランダム表示</title>
   <meta content="描いたイラストをボタンをおすごとにランダムに表示する" genre="illust">
-</head>
-<link rel="stylesheet" href="js/style.css">
+  <link rel="stylesheet" href="js/style.css">
 
 <style>
   body {
@@ -13,10 +14,11 @@
     flex-direction: column;
     justify-content: center;
     align-items: center;
+    box-sizing: border-box;
+    min-height: 100vh;
     font-family: Arial, Helvetica, sans-serif;
     background: var(--c1);
     color: #DDD;
-
     padding: 1em;
     font-size: 2em;
   }
@@ -25,24 +27,26 @@
     color: #DDD;
     font-size: 1em;
     background-color: var(--c3);
-    border: 0px;
+    border: 0;
+    max-width: 90vw;
   }
 
   #cont {
     display: flex;
     flex-direction: row;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    max-width: 100%;
     background-color: #000;
-  }
-
-  #imgTitle {
-    font-size: 2em;
+    padding: 0.3em;
+    box-sizing: border-box;
   }
 
   #numInput {
-    font-size: 2em;
-    width: 3em;
+    font-size: 1em;
+    width: 4em;
     background-color: #000;
     color: var(--c2);
     text-align: center;
@@ -50,131 +54,293 @@
   }
 
   #imgMeta {
-    font-size: 0.7em;
+    font-size: 0.55em;
+    line-height: 1.5;
+    max-width: min(90vw, 42em);
+    overflow-wrap: anywhere;
+  }
+
+  #imgDiv {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin: 0.3em 0;
+  }
+
+  #imgDiv img {
+    max-width: calc(100vw - 2em);
+    max-height: 70vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4em;
+  }
+
+  #tagSelect {
+    font-size: 0.55em;
+    max-width: 90vw;
+    padding: 0.2em;
+  }
+
+  .tagButton {
+    font-size: 0.8em;
+    padding: 0 0.5em;
+    margin: 0.1em;
+  }
+
+  nav {
+    font-size: 0.55em;
+    margin-top: 1em;
+  }
+
+  @media screen and (max-width: 700px) {
+    body {
+      padding: 0.5em;
+      font-size: 1.2em;
+    }
+
+    #imgDiv img {
+      max-width: calc(100vw - 1em);
+    }
   }
 </style>
+</head>
+
 
 <body>
   <div id="cont">
     <!-- <div id="imgTitle"></div> -->
-    <input type="number" id="numInput" name="input_name" value="" />
-    <div id="imgMeta"></div>
-
+    <input type="number" id="numInput" name="input_name" value="" aria-label="作品番号" />
+    <div id="imgMeta" aria-live="polite"></div>
   </div>
   <div id="imgDiv"></div>
 
-  <input type="button" class="button" style="width:15em;height:3em;" value="ランダム" onclick="button()" />
+  <div class="controls">
+    <select id="tagSelect" aria-label="タグで絞り込む">
+      <option value="">すべてのタグ</option>
+    </select>
+    <input type="button" class="button" id="randomButton" style="width:15em;height:3em;" value="ランダム" />
+  </div>
 
+  <nav>
+    <a href="./">ホーム</a> / <a href="./129">絵ハブ</a>
+  </nav>
+
+<script src="js/illust-gallery.js"></script>
 <script>
-  let imgDiv = document.getElementById("imgDiv")
-  let imgMeta = document.getElementById("imgMeta")
-  let numInput = document.getElementById("numInput")
-  let illustrations = []
-  let height = window.innerHeight
+(function () {
+  const imgDiv = document.getElementById("imgDiv");
+  const imgMeta = document.getElementById("imgMeta");
+  const numInput = document.getElementById("numInput");
+  const tagSelect = document.getElementById("tagSelect");
+  const randomButton = document.getElementById("randomButton");
+  let illustrations = [];
+  let current = null;
+  let lastSelectionRandom = false;
+  const missing = new Set();
 
-  numInput.addEventListener("input", () => {
-    const q = numInput.value
-    if (q !== "") {
-      window.history.replaceState(null, null, '?n=' + q)
-      renderIllustration(q)
+  function imagePath(item) {
+    return `illusts/${encodeURIComponent(item.numText)}.png`;
+  }
+
+  function availableItems() {
+    const tag = tagSelect.value;
+    return illustrations.filter((item) => {
+      return !missing.has(item.num) && (tag === "" || item.tags.includes(tag));
+    });
+  }
+
+  function fillTags() {
+    const allOption = document.createElement("option");
+    allOption.value = "";
+    allOption.textContent = "すべてのタグ";
+    tagSelect.replaceChildren(allOption);
+
+    IllustGallery.collectTags(illustrations).forEach(({ tag, count }) => {
+      const option = document.createElement("option");
+      option.value = tag;
+      option.textContent = `${tag} (${count})`;
+      tagSelect.appendChild(option);
+    });
+  }
+
+  function updateNumberInURL(numText) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("n", numText);
+    if (tagSelect.value) {
+      url.searchParams.set("tag", tagSelect.value);
+    } else {
+      url.searchParams.delete("tag");
     }
-  })
-
-  function button() {
-    if (illustrations.length === 0) return
-    const p = illustrations[Math.floor(Math.random() * illustrations.length)]
-    window.history.replaceState(null, null, '?n=' + p.num)
-    renderIllustration(p.num)
+    window.history.replaceState(null, "", url);
   }
 
-  const parseCSV = (csv) => {
-    let tmp = []
-    csv = csv.replace(/("[^"]*")+/g, (match) => {
-      tmp.push(match.slice(1, -1).replace(/""/g, '"'))
-      return '[TMP]'
-    })
-    return csv.split("\n").map((row) => {
-      return row.split(',').map((val) => val === '[TMP]' ? tmp.shift() : val)
-    })
+  function updateURL(item) {
+    updateNumberInURL(item.numText);
   }
 
-  function main() {
-    return fetch("json/illust.csv")
-      .then(response => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return response.arrayBuffer()
-      })
-      .then(binary => {
-        const text = new TextDecoder('shift-jis').decode(binary)
-        const lines = parseCSV(text)
-        const headers = lines[0]
-        illustrations = []
-
-        for (let i = 1; i < lines.length; i++) {
-          const values = lines[i]
-          if (values.length === headers.length) {
-            const dictionary = {}
-            for (let j = 0; j < headers.length; j++) {
-              dictionary[headers[j]] = values[j]
-            }
-            if (dictionary.num !== "") illustrations.push(dictionary)
-          }
-        }
-
-        if (illustrations.length === 0) {
-          imgMeta.textContent = "作品データがありません"
-          return
-        }
-
-        const url = new URL(window.location.href)
-        const requested = url.searchParams.get("n")
-        const requestedIllustration = illustrations.find(p => p.num == requested)
-        const selected = requestedIllustration || illustrations[Math.floor(Math.random() * illustrations.length)]
-
-        if (!requestedIllustration) {
-          url.searchParams.set('n', selected.num)
-          window.history.replaceState(null, null, url)
-        }
-        renderIllustration(selected.num)
-      })
-      .catch(error => {
-        console.error('CSVの読み込みエラー:', error)
-        imgMeta.textContent = "作品データを読み込めませんでした"
-      })
-  }
-
-  function renderIllustration(n) {
-    const p = illustrations.find(p => p.num == n)
-    if (!p) {
-      imgDiv.innerHTML = ""
-      imgMeta.textContent = `作品番号 ${n} は見つかりません`
-      return
-    }
-
-    numInput.value = p.num
-    document.title = p.num + ".png"
-    const imgPath = "illusts/" + p.num + ".png"
-    imgDiv.innerHTML = `<img src="${imgPath}" height="${height * 0.7}" alt="${p.title || p.num}">`
-
-    let meta = "link: " + `<a href="${imgPath}">${imgPath}</a>`
-      + "<br>" + "w×h: " + p.width + "×" + p.height
-      + "<br>"
-
-    if (p.title) { meta += "title: " + p.title + "<br>" }
-    if (p.date) { meta += "date: " + p.date + "<br>" }
-    if (p.twitter) { meta += "twitter: " + `<a href="${p.twitter}">twitter</a>` + "<br>" }
-    if (p.tags && p.tags.length > 0) {
-      meta += "tags: "
-      for (let k = 0; k < p.tags.split(",").length; k++) {
-        meta += "#" + p.tags.split(",")[k] + " "
+  function makeLink(href, label) {
+    const link = document.createElement("a");
+    try {
+      const url = new URL(href, window.location.href);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        link.textContent = label;
+        return link;
       }
-      meta += "<br>"
+      link.href = url.href;
+      link.textContent = label;
+    } catch (error) {
+      link.textContent = label;
     }
-    if (p.description) { meta += "description: " + p.description + "<br>" }
-    imgMeta.innerHTML = meta
+    return link;
   }
 
-  main()
+  function appendMetaRow(label, contents) {
+    const row = document.createElement("div");
+    row.appendChild(document.createTextNode(`${label}: `));
+    contents.forEach((content, index) => {
+      if (index > 0) row.appendChild(document.createTextNode(" "));
+      row.appendChild(content);
+    });
+    imgMeta.appendChild(row);
+  }
+
+  function makeTagButton(tag) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tagButton";
+    button.textContent = `#${tag}`;
+    button.title = `${tag} の作品をランダム表示`;
+    button.addEventListener("click", () => {
+      tagSelect.value = tag;
+      randomize();
+    });
+    return button;
+  }
+
+  function renderIllustration(item, options = {}) {
+    current = item;
+    lastSelectionRandom = options.random === true;
+    numInput.value = item.numText;
+    document.title = item.title
+      ? `${item.title} - イラストランダム表示`
+      : `${item.numText}.png - イラストランダム表示`;
+
+    imgDiv.replaceChildren();
+    const img = document.createElement("img");
+    img.src = imagePath(item);
+    img.width = item.width;
+    img.height = item.height;
+    img.alt = item.title ? `No.${item.numText} ${item.title}` : `No.${item.numText}`;
+    img.decoding = "async";
+    img.addEventListener("error", () => handleImageError(item), { once: true });
+    imgDiv.appendChild(img);
+
+    imgMeta.replaceChildren();
+    const path = imagePath(item);
+    appendMetaRow("link", [makeLink(path, path)]);
+    appendMetaRow("w×h", [document.createTextNode(`${item.width}×${item.height}`)]);
+    if (item.title) appendMetaRow("title", [document.createTextNode(item.title)]);
+    if (item.date) appendMetaRow("date", [document.createTextNode(item.date)]);
+    if (item.twitter) appendMetaRow("twitter", [makeLink(item.twitter, "twitter")]);
+    if (item.tags.length > 0) appendMetaRow("tags", item.tags.map(makeTagButton));
+    if (item.description) appendMetaRow("description", [document.createTextNode(item.description)]);
+
+    updateURL(item);
+  }
+
+  function showMessage(message) {
+    imgDiv.replaceChildren();
+    imgMeta.textContent = message;
+  }
+
+  function showNotFound(numText) {
+    current = null;
+    lastSelectionRandom = false;
+    numInput.value = numText;
+    document.title = `作品番号 ${numText} は見つかりません`;
+    showMessage(`作品番号 ${numText} は見つかりません`);
+    updateNumberInURL(numText);
+  }
+
+  function randomize() {
+    const candidates = availableItems();
+    const selected = IllustGallery.chooseRandom(candidates, current && current.num);
+    if (!selected) {
+      showMessage("このタグの作品はありません");
+      return;
+    }
+    renderIllustration(selected, { random: true });
+  }
+
+  function handleImageError(item) {
+    missing.add(item.num);
+    if (!current || current.num !== item.num) return;
+    if (lastSelectionRandom) {
+      randomize();
+    } else {
+      showMessage(`作品番号 ${item.numText} の画像を読み込めませんでした`);
+    }
+  }
+
+  function showRequestedNumber() {
+    const q = numInput.value.trim();
+    if (q === "") return;
+    const num = Number(q);
+    if (current && current.num === num) return;
+    const item = illustrations.find((p) => p.num === num);
+    if (item) {
+      renderIllustration(item, { random: false });
+    } else {
+      showNotFound(q);
+    }
+  }
+
+  numInput.addEventListener("change", showRequestedNumber);
+  numInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") showRequestedNumber();
+  });
+  tagSelect.addEventListener("change", randomize);
+  randomButton.addEventListener("click", randomize);
+
+  IllustGallery.load("json/illust.csv").then((items) => {
+    illustrations = items.filter(IllustGallery.hasImage);
+    if (illustrations.length === 0) {
+      showMessage("作品データがありません");
+      return;
+    }
+
+    fillTags();
+    const params = new URL(window.location.href).searchParams;
+    const requestedTag = params.get("tag");
+    if (requestedTag && IllustGallery.collectTags(illustrations).some(({ tag }) => tag === requestedTag)) {
+      tagSelect.value = requestedTag;
+    }
+
+    const requested = params.get("n");
+    if (requested) {
+      const requestedNumber = Number(requested);
+      const item = illustrations.find((p) => p.num === requestedNumber);
+      if (item) {
+        renderIllustration(item, { random: false });
+      } else {
+        showNotFound(requested);
+      }
+    } else {
+      randomize();
+    }
+  }).catch((error) => {
+    console.error("CSVの読み込みエラー:", error);
+    showMessage("作品データを読み込めませんでした");
+  });
+})();
 </script>
 </body>
 
