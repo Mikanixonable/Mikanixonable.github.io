@@ -131,6 +131,8 @@
       display: block;
       width: 100%;
       height: auto;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
       background: #0b1018;
     }
 
@@ -141,10 +143,13 @@
     }
 
     .cardTitle {
-      min-height: 2.3em;
       font-size: 0.84rem;
       line-height: 1.35;
       overflow-wrap: anywhere;
+    }
+
+    .cardTitle:empty {
+      display: none;
     }
 
     .cardMeta {
@@ -442,7 +447,7 @@
   <script src="js/illust-gallery.js"></script>
   <script>
     (function () {
-      const PAGE_SIZE = 72;
+      const PAGE_SIZE = 48;
       const gallery = document.getElementById("gallery");
       const emptyState = document.getElementById("emptyState");
       const resultSummary = document.getElementById("resultSummary");
@@ -474,7 +479,7 @@
       let currentIndex = -1;
 
       function normalizeSearch(value) {
-        return String(value || "").trim().toLowerCase();
+        return String(value || "").normalize("NFKC").trim().toLowerCase();
       }
 
       function dateTime(item) {
@@ -504,7 +509,7 @@
         const query = normalizeSearch(searchInput.value);
         const items = IllustGallery.filterByTag(illustrations, tagSelect.value);
         const searched = query ? items.filter((item) => {
-          const text = [
+          const text = normalizeSearch([
             item.numText,
             item.title,
             item.description,
@@ -512,7 +517,7 @@
             item.date,
             item.twitterDate,
             item.fileCreatedAt
-          ].join(" ").toLowerCase();
+          ].join(" "));
           return text.includes(query);
         }) : items;
         return sortedItems(searched);
@@ -539,36 +544,46 @@
         const card = document.createElement("button");
         card.type = "button";
         card.className = "card";
+        const accessibleName = [`No.${item.numText}`];
+        if (item.title) accessibleName.push(item.title);
+        card.setAttribute("aria-label", `${accessibleName.join(" ")} の詳細`);
         if (item.colors[0]) card.style.setProperty("--accent", item.colors[0]);
         card.addEventListener("click", () => openDetail(index));
 
         const img = document.createElement("img");
-        img.src = IllustGallery.imagePath(item);
+        img.src = IllustGallery.thumbnailPath(item);
         img.width = item.width;
         img.height = item.height;
         img.loading = "lazy";
         img.decoding = "async";
         img.alt = item.title ? `No.${item.numText} ${item.title}` : `No.${item.numText}`;
+        let usedFullImageFallback = false;
         img.addEventListener("error", () => {
+          if (!usedFullImageFallback) {
+            usedFullImageFallback = true;
+            img.src = IllustGallery.imagePath(item);
+            return;
+          }
           img.remove();
           const missing = document.createElement("span");
           missing.className = "emptyState";
           missing.textContent = "画像を読み込めませんでした";
           card.prepend(missing);
-        }, { once: true });
+        });
 
         const body = document.createElement("span");
         body.className = "cardBody";
 
         const title = document.createElement("span");
         title.className = "cardTitle";
-        title.textContent = item.title || `No.${item.numText}`;
+        title.textContent = item.title;
 
         const meta = document.createElement("span");
         meta.className = "cardMeta";
         const dateInfo = IllustGallery.getDateInfo(item);
+        const dateText = dateInfo.label === "date" ? dateInfo.value : `${dateInfo.label}: ${dateInfo.value}`;
         meta.textContent = dateInfo.value
-          ? `No.${item.numText} / ${dateInfo.value}`
+          ? `No.${item.numText} / ${dateText}`
           : `No.${item.numText}`;
 
         const palette = document.createElement("span");
