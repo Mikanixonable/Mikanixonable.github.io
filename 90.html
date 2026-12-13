@@ -1,6 +1,9 @@
-<html>
+<!doctype html>
+<html lang="ja">
 
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>illust plots</title>
   <meta content="" genre="illust">
 </head>
@@ -50,33 +53,36 @@
     //準備
     const width = window.innerWidth
     const height = window.innerHeight
+    const dated = dics
+      .map((d) => ({ ...d, plotTime: IllustGallery.getDateInfo(d).time }))
+      .filter((d) => d.plotTime !== null);
+    if (dated.length === 0) {
+      d3.select("#chart").append("p").text("日付データのある作品がありません");
+      return;
+    }
+
     const svg = d3.select("#chart").append("svg")
     .attr("width", width)
     .attr("height", height)
 
     const y = d3.scaleLinear()
     .domain([
-      // Math.min(...dics.map((d)=>d.num)),
       0,
-      Math.max(...dics.map((d)=>d.num))
+      Math.max(...dated.map((d)=>d.num))
     ])
     .range([0,height-100])
 
     const x = d3.scaleLinear()
     .domain([
-    Math.min(...dics.map((d) =>d.date)
-.filter(n=>n).map((d)=>new Date(d).getTime())),
-    Math.max(...dics.map((d) =>d.date)
-.filter(n=>n).map((d)=>new Date(d).getTime()))
-  ])
-    .range([10,width])
+      Math.min(...dated.map((d) => d.plotTime)),
+      Math.max(...dated.map((d) => d.plotTime))
+    ])
+    .range([10,width-10])
 
-// console.log(Math.max(...dics.map((d) =>d.date)
-// .filter(n=>n).map((d)=>new Date(d).getTime())))
    //画像の親要素
-      const pic = svg.selectAll("g").data(dics).join("g")
+      const pic = svg.selectAll("g").data(dated).join("g")
       .attr("transform",(d,i)=> `translate(${
-        x(new Date(d.date).getTime())
+        x(d.plotTime)
       },${
        y(i)*0.8
       })`)
@@ -102,7 +108,10 @@
       .attr("id","tetete")
       .attr("x",0).attr("y",-15)
       .attr("fill","#268")
-      .text(i.date)
+      .text(() => {
+        const dateInfo = IllustGallery.getDateInfo(i);
+        return `${dateInfo.label}: ${dateInfo.value}`;
+      })
     })
       .on("mouseout",(e)=>{
         d3.select("#tetete").remove()

@@ -147,28 +147,15 @@
   const missing = new Set();
 
   function imagePath(item) {
-    return `illusts/${encodeURIComponent(item.numText)}.png`;
+    return IllustGallery.imagePath(item);
   }
 
   function availableItems() {
-    const tag = tagSelect.value;
-    return illustrations.filter((item) => {
-      return !missing.has(item.num) && (tag === "" || item.tags.includes(tag));
-    });
+    return IllustGallery.filterByTag(illustrations, tagSelect.value, missing);
   }
 
   function fillTags() {
-    const allOption = document.createElement("option");
-    allOption.value = "";
-    allOption.textContent = "すべてのタグ";
-    tagSelect.replaceChildren(allOption);
-
-    IllustGallery.collectTags(illustrations).forEach(({ tag, count }) => {
-      const option = document.createElement("option");
-      option.value = tag;
-      option.textContent = `${tag} (${count})`;
-      tagSelect.appendChild(option);
-    });
+    IllustGallery.fillTagSelect(tagSelect, illustrations);
   }
 
   function updateNumberInURL(numText) {
@@ -248,7 +235,8 @@
     appendMetaRow("link", [makeLink(path, path)]);
     appendMetaRow("w×h", [document.createTextNode(`${item.width}×${item.height}`)]);
     if (item.title) appendMetaRow("title", [document.createTextNode(item.title)]);
-    if (item.date) appendMetaRow("date", [document.createTextNode(item.date)]);
+    const dateInfo = IllustGallery.getDateInfo(item);
+    if (dateInfo.value) appendMetaRow(dateInfo.label, [document.createTextNode(dateInfo.value)]);
     if (item.twitter) appendMetaRow("twitter", [makeLink(item.twitter, "twitter")]);
     if (item.tags.length > 0) appendMetaRow("tags", item.tags.map(makeTagButton));
     if (item.description) appendMetaRow("description", [document.createTextNode(item.description)]);

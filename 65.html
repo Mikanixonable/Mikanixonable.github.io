@@ -1,316 +1,772 @@
-<html>
+<!doctype html>
+<html lang="ja">
 
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>illust archive</title>
-  <meta content="" genre="illust">
+  <meta content="全イラストを検索・絞り込みできるアーカイブ" genre="illust">
+  <link rel="stylesheet" href="js/style.css">
+  <style>
+    body {
+      min-height: 100vh;
+      background: var(--c1);
+      color: var(--c2);
+      align-items: stretch;
+    }
+
+    .archiveShell {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 0 clamp(12px, 2vw, 24px) 48px;
+      box-sizing: border-box;
+    }
+
+    .breadcrumb {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8em 1.2em;
+      padding: 1em 0 0;
+      font-size: 0.9rem;
+    }
+
+    .archiveHeader {
+      padding: 1.2rem 0 1rem;
+    }
+
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: clamp(2rem, 6vw, 4rem);
+      font-weight: normal;
+      line-height: 1;
+    }
+
+    .lead {
+      max-width: 46em;
+      margin: 0 0 1rem;
+      color: var(--c7);
+      line-height: 1.6;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(190px, 2fr) minmax(150px, 1fr) minmax(170px, 1fr) auto auto;
+      gap: 0.65rem;
+      align-items: end;
+      padding: 0.75rem;
+      background: rgba(26, 38, 56, 0.86);
+      border: 1px solid var(--b3);
+      border-radius: 0.9rem;
+    }
+
+    .controls label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 0;
+      color: var(--c7);
+      font-size: 0.75rem;
+    }
+
+    input,
+    select,
+    button {
+      min-height: 2.5rem;
+      box-sizing: border-box;
+      border: 1px solid var(--b3);
+      border-radius: 0.55rem;
+      background: var(--b2);
+      color: var(--c2);
+      padding: 0.55rem 0.7rem;
+      font: inherit;
+    }
+
+    button {
+      margin: 0;
+      cursor: pointer;
+    }
+
+    button:hover,
+    button:focus-visible {
+      border-color: var(--c3);
+      filter: brightness(1.12);
+    }
+
+    #resultSummary {
+      min-height: 1.5em;
+      margin: 0.7rem 0 0;
+      color: var(--c7);
+      font-size: 0.9rem;
+    }
+
+    .galleryGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 100%;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid var(--b3);
+      border-top-color: var(--accent, var(--c3));
+      border-radius: 0.8rem;
+      background: var(--b2);
+      text-align: left;
+      transition: transform 120ms ease, border-color 120ms ease;
+    }
+
+    .card:hover,
+    .card:focus-visible {
+      transform: translateY(-2px);
+      border-color: var(--accent, var(--c3));
+    }
+
+    .card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #0b1018;
+    }
+
+    .cardBody {
+      display: grid;
+      gap: 0.35rem;
+      padding: 0.55rem;
+    }
+
+    .cardTitle {
+      min-height: 2.3em;
+      font-size: 0.84rem;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .cardMeta {
+      color: var(--c7);
+      font-size: 0.72rem;
+      line-height: 1.35;
+    }
+
+    .palette {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      min-height: 10px;
+    }
+
+    .palette span {
+      width: 10px;
+      height: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 50%;
+      background: var(--swatch);
+    }
+
+    .tagList {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 0.1rem 0.38rem;
+      border: 1px solid var(--b3);
+      border-radius: 999px;
+      color: var(--c7);
+      font-size: 0.68rem;
+      line-height: 1.4;
+    }
+
+    .emptyState {
+      margin: 2rem 0;
+      padding: 2rem 1rem;
+      border: 1px dashed var(--b3);
+      border-radius: 0.8rem;
+      color: var(--c7);
+      text-align: center;
+    }
+
+    .emptyState[hidden] {
+      display: none;
+    }
+
+    .loadMoreWrap {
+      display: flex;
+      justify-content: center;
+      margin: 1.2rem 0 0;
+    }
+
+    #loadMoreButton[hidden] {
+      display: none;
+    }
+
+    dialog {
+      width: min(1080px, calc(100vw - 2rem));
+      max-height: calc(100vh - 2rem);
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid var(--b3);
+      border-radius: 1rem;
+      background: var(--b2);
+      color: var(--c2);
+    }
+
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.74);
+    }
+
+    .dialogClose {
+      position: absolute;
+      z-index: 2;
+      top: 0.6rem;
+      right: 0.6rem;
+      width: 2.4rem;
+      min-height: 2.4rem;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 1.3rem;
+    }
+
+    .detailLayout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.85fr);
+      gap: 1rem;
+      max-height: inherit;
+      padding: 1rem;
+      box-sizing: border-box;
+    }
+
+    .detailImageFrame {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 240px;
+      overflow: hidden;
+      border-radius: 0.7rem;
+      background: #090e15;
+    }
+
+    .detailImageFrame img {
+      display: block;
+      max-width: 100%;
+      max-height: 78vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+
+    .detailBody {
+      min-width: 0;
+      padding: 0.4rem 0.2rem;
+      overflow: auto;
+    }
+
+    .detailNum {
+      margin: 0;
+      color: var(--c7);
+      font-size: 0.82rem;
+    }
+
+    #detailTitle {
+      margin: 0.15rem 2.2rem 0.7rem 0;
+      font-size: 1.45rem;
+      font-weight: normal;
+      line-height: 1.3;
+    }
+
+    .metaList {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.35rem 0.8rem;
+      margin: 0 0 0.8rem;
+      font-size: 0.84rem;
+    }
+
+    .metaList dt {
+      color: var(--c7);
+    }
+
+    .metaList dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    #detailDescription {
+      color: #dce2e9;
+      line-height: 1.65;
+      white-space: pre-wrap;
+    }
+
+    .detailActions,
+    .detailNav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-top: 0.9rem;
+    }
+
+    .detailActions a,
+    .detailNav button,
+    #detailTags button {
+      display: inline-block;
+      padding: 0.45rem 0.65rem;
+      border: 1px solid var(--b3);
+      border-radius: 0.55rem;
+      background: var(--b1);
+      color: #c5dbff;
+      text-decoration: none;
+    }
+
+    #detailTags button {
+      min-height: 0;
+      padding: 0.2rem 0.5rem;
+      color: var(--c2);
+      font-size: 0.78rem;
+    }
+
+    .detailActions a[hidden] {
+      display: none;
+    }
+
+    @media screen and (max-width: 760px) {
+      .controls {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .controls label:first-child {
+        grid-column: 1 / -1;
+      }
+
+      .galleryGrid {
+        grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      }
+
+      .detailLayout {
+        grid-template-columns: 1fr;
+        overflow: auto;
+      }
+
+      .detailImageFrame img {
+        max-height: 52vh;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .card {
+        transition: none;
+      }
+    }
+  </style>
 </head>
-<link rel="stylesheet" href="js/style.css">
-<style>
-  body {
-    background-color: var(--c7);
-    color: var(--c2);
-    display: flex;
-    /* justify-content: center; */
-    flex-direction: column;
-    align-items: center;
-    padding: 0em;
-    font-size: 1em;
-    font-family: 'Times New Roman', Times, serif;
-  }
-
-  h1 {
-    font-size: 4em;
-  }
-
-  .str {
-    color: var(--c2)
-  }
-
-  /* div{
-    overflow: scroll;
-  } */
-</style>
 
 <body>
+  <div class="archiveShell">
+    <nav class="breadcrumb" aria-label="ページ移動">
+      <a href="./129">← 絵ハブ</a>
+      <a href="./5.html">作品番号指定閲覧</a>
+      <a href="./">月面植物園</a>
+    </nav>
 
-  <h1>illust archive</h1>
-  <div id="dev"></div>
-  <div id="chart"></div>
-</body>
-<script src="https://d3js.org/d3.v7.min.js"></script>
-  <script src="js/main.js" type="module"></script>
-<!-- <script src="js/jquery.js"></script> -->
-<script type="text/javascript" src="js/svg-z-order.js"></script>
-<script>
-  const n = 530
-  let margin = 50
-  let dev = document.getElementById("dev")
-  let pageWidth = window.innerWidth
-  let mainWidth = pageWidth - margin
-  let viewHeight = window.innerHeight
-  let viewWidth = pageWidth
+    <header class="archiveHeader">
+      <h1>illust archive</h1>
+      <p class="lead">json/illust.csv から全作品を読み込み、検索・タグ絞り込み・並び替えができるアーカイブです。画像を開くと寸法、日付、配色、説明などのメタデータを確認できます。</p>
 
+      <section class="controls" aria-label="ギャラリー操作">
+        <label>
+          検索
+          <input id="searchInput" type="search" placeholder="番号・タイトル・説明・タグ" autocomplete="off">
+        </label>
+        <label>
+          タグ
+          <select id="tagSelect">
+            <option value="">すべてのタグ</option>
+          </select>
+        </label>
+        <label>
+          並び順
+          <select id="sortSelect">
+            <option value="number-desc">作品番号が新しい順</option>
+            <option value="number-asc">作品番号が古い順</option>
+            <option value="date-desc">日付が新しい順</option>
+            <option value="date-asc">日付が古い順</option>
+          </select>
+        </label>
+        <button id="randomButton" type="button">ランダム</button>
+        <button id="resetButton" type="button">リセット</button>
+      </section>
+      <p id="resultSummary" aria-live="polite">作品データを読み込んでいます</p>
+    </header>
 
-  let dic
+    <main>
+      <div id="gallery" class="galleryGrid"></div>
+      <div id="emptyState" class="emptyState" hidden>条件に合う作品はありません</div>
+      <div class="loadMoreWrap">
+        <button id="loadMoreButton" type="button" hidden>さらに表示</button>
+      </div>
+    </main>
+  </div>
 
-  let pageHeight
-  let box
+  <dialog id="detailDialog" aria-labelledby="detailTitle">
+    <button id="closeDialog" class="dialogClose" type="button" aria-label="閉じる">×</button>
+    <div class="detailLayout">
+      <a id="detailImageLink" class="detailImageFrame">
+        <img id="detailImage" alt="">
+      </a>
+      <div class="detailBody">
+        <p id="detailNum" class="detailNum"></p>
+        <h2 id="detailTitle"></h2>
+        <dl id="detailMeta" class="metaList"></dl>
+        <div id="detailPalette" class="palette" aria-label="代表色"></div>
+        <div id="detailTags" class="tagList"></div>
+        <p id="detailDescription"></p>
+        <div class="detailActions">
+          <a id="detailPageLink">詳細ページ</a>
+          <a id="detailOriginalLink">原画像</a>
+          <a id="detailTwitterLink" target="_blank" rel="noopener">Twitter</a>
+        </div>
+        <div class="detailNav">
+          <button id="prevButton" type="button">← 前の作品</button>
+          <button id="nextButton" type="button">次の作品 →</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
+  <script src="js/illust-gallery.js"></script>
+  <script>
+    (function () {
+      const PAGE_SIZE = 72;
+      const gallery = document.getElementById("gallery");
+      const emptyState = document.getElementById("emptyState");
+      const resultSummary = document.getElementById("resultSummary");
+      const searchInput = document.getElementById("searchInput");
+      const tagSelect = document.getElementById("tagSelect");
+      const sortSelect = document.getElementById("sortSelect");
+      const randomButton = document.getElementById("randomButton");
+      const resetButton = document.getElementById("resetButton");
+      const loadMoreButton = document.getElementById("loadMoreButton");
+      const detailDialog = document.getElementById("detailDialog");
+      const closeDialog = document.getElementById("closeDialog");
+      const detailImageLink = document.getElementById("detailImageLink");
+      const detailImage = document.getElementById("detailImage");
+      const detailNum = document.getElementById("detailNum");
+      const detailTitle = document.getElementById("detailTitle");
+      const detailMeta = document.getElementById("detailMeta");
+      const detailPalette = document.getElementById("detailPalette");
+      const detailTags = document.getElementById("detailTags");
+      const detailDescription = document.getElementById("detailDescription");
+      const detailPageLink = document.getElementById("detailPageLink");
+      const detailOriginalLink = document.getElementById("detailOriginalLink");
+      const detailTwitterLink = document.getElementById("detailTwitterLink");
+      const prevButton = document.getElementById("prevButton");
+      const nextButton = document.getElementById("nextButton");
 
-  function main(json) {
-    dic = make3(json, mainWidth, 8, n)
-    let yList = dic.map(function (p) {
-      return p.y;
-    });
-    let bottomRowY = Math.max.apply(null, yList)
-    let bottomY = dic.find((p) => p.y == bottomRowY).height
-    pageHeight = bottomRowY + bottomY
-    box = Math.min(viewWidth, viewHeight)
-  }
+      let illustrations = [];
+      let filtered = [];
+      let visibleCount = 0;
+      let currentIndex = -1;
 
-  //テーマに基づいて作品番号の配列をつくる
-  function makeList(num) {
-    let list = [...Array(num)].map((_, i) => String(i))
-    let list2 = list.reverse()
-
-    return list2
-  }
-
-  //作品番号の配列を列ごとにグループ化した配列を作る
-  function makeRow(list, width, thres) {
-    let k = 0
-    let arr = []
-    let row = []
-    for (let i = 0; i < list.length; i++) {
-      row.push(list[i])
-      k += 1
-      if (k > thres - 1) {
-        arr.push(row)
-        row = []
-        k = 0
+      function normalizeSearch(value) {
+        return String(value || "").trim().toLowerCase();
       }
-    }
-    return arr
-  }
 
-  //グループ化した配列から画像の座標を計算し辞書に入れる
-  function makeDic(json, arr, width) {
-    let dic = []
-    let heightsum = 0
-    //一行単位の操作
-    for (let k = 0; k < arr.length; k++) {
-      let normalWidth = arr[k].reduce((sum, num) => {
-        let img = json.find((v) => v.num == num)
-        return sum + img["width"] / img["height"]
-      }, 0)
+      function dateTime(item) {
+        return IllustGallery.getDateInfo(item).time || 0;
+      }
 
-      //一画像単位の操作
-      let imgDic = {}
-      let rate = 0
-      let imgWidth
-      let imgHeight = width / normalWidth
-      heightsum += imgHeight
-      for (let s = 0; s < arr[k].length; s++) {
-        let image = json.find((v) => v.num == arr[k][s])
-        imgDic = {}
-        imgDic["num"] = image["num"]
-       
-    
-        imgWidth = (image["width"] / image["height"]) * imgHeight
-        imgDic["width"] = imgWidth
-        imgDic["height"] = imgHeight
-        imgDic["widthR"] = image["width"]
-        imgDic["heightR"] = image["height"]
+      function compareDate(a, b, ascending) {
+        const aTime = dateTime(a);
+        const bTime = dateTime(b);
+        if (!aTime && !bTime) return a.num - b.num;
+        if (!aTime) return 1;
+        if (!bTime) return -1;
+        return ascending ? aTime - bTime : bTime - aTime;
+      }
 
+      function sortedItems(items) {
+        const mode = sortSelect.value;
+        return items.slice().sort((a, b) => {
+          if (mode === "number-asc") return a.num - b.num;
+          if (mode === "date-asc") return compareDate(a, b, true) || (a.num - b.num);
+          if (mode === "date-desc") return compareDate(a, b, false) || (b.num - a.num);
+          return b.num - a.num;
+        });
+      }
 
-        rate = 0
-        let img;
-        for (let ss = 0; ss < s; ss++) {
-          img = json.find((v) => v.num == arr[k][ss])
-          rate += (img["width"] / img["height"]) / normalWidth
+      function filteredItems() {
+        const query = normalizeSearch(searchInput.value);
+        const items = IllustGallery.filterByTag(illustrations, tagSelect.value);
+        const searched = query ? items.filter((item) => {
+          const text = [
+            item.numText,
+            item.title,
+            item.description,
+            item.tags.join(" "),
+            item.date,
+            item.twitterDate,
+            item.fileCreatedAt
+          ].join(" ").toLowerCase();
+          return text.includes(query);
+        }) : items;
+        return sortedItems(searched);
+      }
+
+      function formatSize(bytes) {
+        if (!bytes) return "";
+        if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+        return `${Math.ceil(bytes / 1024)} KB`;
+      }
+
+      function makePalette(container, item, limit) {
+        container.replaceChildren();
+        item.colors.slice(0, limit).forEach((color, index) => {
+          const swatch = document.createElement("span");
+          swatch.style.setProperty("--swatch", color);
+          const rate = item.colorRates[index];
+          swatch.title = rate ? `${color} ${(rate * 100).toFixed(1)}%` : color;
+          container.appendChild(swatch);
+        });
+      }
+
+      function createCard(item, index) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "card";
+        if (item.colors[0]) card.style.setProperty("--accent", item.colors[0]);
+        card.addEventListener("click", () => openDetail(index));
+
+        const img = document.createElement("img");
+        img.src = IllustGallery.imagePath(item);
+        img.width = item.width;
+        img.height = item.height;
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.alt = item.title ? `No.${item.numText} ${item.title}` : `No.${item.numText}`;
+        img.addEventListener("error", () => {
+          img.remove();
+          const missing = document.createElement("span");
+          missing.className = "emptyState";
+          missing.textContent = "画像を読み込めませんでした";
+          card.prepend(missing);
+        }, { once: true });
+
+        const body = document.createElement("span");
+        body.className = "cardBody";
+
+        const title = document.createElement("span");
+        title.className = "cardTitle";
+        title.textContent = item.title || `No.${item.numText}`;
+
+        const meta = document.createElement("span");
+        meta.className = "cardMeta";
+        const dateInfo = IllustGallery.getDateInfo(item);
+        meta.textContent = dateInfo.value
+          ? `No.${item.numText} / ${dateInfo.value}`
+          : `No.${item.numText}`;
+
+        const palette = document.createElement("span");
+        palette.className = "palette";
+        makePalette(palette, item, 5);
+
+        const tags = document.createElement("span");
+        tags.className = "tagList";
+        item.tags.slice(0, 3).forEach((tag) => {
+          const tagElement = document.createElement("span");
+          tagElement.className = "tag";
+          tagElement.textContent = tag;
+          tags.appendChild(tagElement);
+        });
+
+        body.append(title, meta, palette, tags);
+        card.append(img, body);
+        return card;
+      }
+
+      function render() {
+        const fragment = document.createDocumentFragment();
+        filtered.slice(0, visibleCount).forEach((item, index) => {
+          fragment.appendChild(createCard(item, index));
+        });
+        gallery.replaceChildren(fragment);
+
+        emptyState.hidden = filtered.length !== 0;
+        resultSummary.textContent = `${filtered.length} / ${illustrations.length} 件`;
+        loadMoreButton.hidden = visibleCount >= filtered.length;
+        loadMoreButton.textContent = `さらに表示 (${visibleCount}/${filtered.length})`;
+      }
+
+      function syncUrl(item) {
+        const url = new URL(window.location.href);
+        const query = normalizeSearch(searchInput.value);
+        if (query) {
+          url.searchParams.set("q", query);
+        } else {
+          url.searchParams.delete("q");
+        }
+        if (tagSelect.value) {
+          url.searchParams.set("tag", tagSelect.value);
+        } else {
+          url.searchParams.delete("tag");
+        }
+        if (sortSelect.value !== "number-desc") {
+          url.searchParams.set("sort", sortSelect.value);
+        } else {
+          url.searchParams.delete("sort");
+        }
+        if (item) {
+          url.searchParams.set("n", item.numText);
+        } else {
+          url.searchParams.delete("n");
+        }
+        try {
+          window.history.replaceState(null, "", url);
+        } catch (error) {
+          console.warn("URLの更新に失敗しました:", error);
+        }
+      }
+
+      function update() {
+        filtered = filteredItems();
+        visibleCount = Math.min(PAGE_SIZE, filtered.length);
+        render();
+        syncUrl(null);
+      }
+
+      function appendMeta(label, value) {
+        if (!value) return;
+        const dt = document.createElement("dt");
+        dt.textContent = label;
+        const dd = document.createElement("dd");
+        dd.textContent = value;
+        detailMeta.append(dt, dd);
+      }
+
+      function renderDetailTags(item) {
+        detailTags.replaceChildren();
+        item.tags.forEach((tag) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = `#${tag}`;
+          button.addEventListener("click", () => {
+            tagSelect.value = tag;
+            update();
+            detailDialog.close();
+          });
+          detailTags.appendChild(button);
+        });
+      }
+
+      function openDetail(index) {
+        const item = filtered[index];
+        if (!item) return;
+        currentIndex = index;
+        const path = IllustGallery.imagePath(item);
+
+        detailImage.src = path;
+        detailImage.width = item.width;
+        detailImage.height = item.height;
+        detailImage.alt = item.title ? `No.${item.numText} ${item.title}` : `No.${item.numText}`;
+        detailImageLink.href = path;
+        detailNum.textContent = `No.${item.numText}`;
+        detailTitle.textContent = item.title || "";
+        detailTitle.hidden = !item.title;
+
+        detailMeta.replaceChildren();
+        appendMeta("w×h", `${item.width}×${item.height}`);
+        appendMeta("size", formatSize(item.size));
+        const dateInfo = IllustGallery.getDateInfo(item);
+        appendMeta(dateInfo.label, dateInfo.value);
+        if (item.date && item.twitterDate) appendMeta("twitter date", item.twitterDate);
+        if ((item.date || item.twitterDate) && item.fileCreatedAt) appendMeta("file date", item.fileCreatedAt);
+
+        makePalette(detailPalette, item, 8);
+        renderDetailTags(item);
+        detailDescription.textContent = item.description || "";
+
+        detailPageLink.href = `5.html?n=${encodeURIComponent(item.numText)}`;
+        detailOriginalLink.href = path;
+        detailTwitterLink.hidden = !item.twitter;
+        if (item.twitter) {
+          detailTwitterLink.href = item.twitter;
+        } else {
+          detailTwitterLink.removeAttribute("href");
+        }
+        syncUrl(item);
+
+        if (!detailDialog.open) detailDialog.showModal();
+      }
+
+      function moveDetail(step) {
+        if (filtered.length === 0 || currentIndex < 0) return;
+        openDetail((currentIndex + step + filtered.length) % filtered.length);
+      }
+
+      searchInput.addEventListener("input", update);
+      tagSelect.addEventListener("change", update);
+      sortSelect.addEventListener("change", update);
+      resetButton.addEventListener("click", () => {
+        searchInput.value = "";
+        tagSelect.value = "";
+        sortSelect.value = "number-desc";
+        update();
+      });
+      randomButton.addEventListener("click", () => {
+        const selected = IllustGallery.chooseRandom(filtered, currentIndex >= 0 ? filtered[currentIndex].num : null);
+        const index = selected ? filtered.indexOf(selected) : -1;
+        if (index >= 0) openDetail(index);
+      });
+      loadMoreButton.addEventListener("click", () => {
+        visibleCount = Math.min(visibleCount + PAGE_SIZE, filtered.length);
+        render();
+      });
+      closeDialog.addEventListener("click", () => detailDialog.close());
+      detailDialog.addEventListener("close", () => syncUrl(null));
+      detailDialog.addEventListener("click", (event) => {
+        if (event.target === detailDialog) detailDialog.close();
+      });
+      detailDialog.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowLeft") moveDetail(-1);
+        if (event.key === "ArrowRight") moveDetail(1);
+      });
+      prevButton.addEventListener("click", () => moveDetail(-1));
+      nextButton.addEventListener("click", () => moveDetail(1));
+
+      IllustGallery.load("json/illust.csv").then((items) => {
+        illustrations = items.filter(IllustGallery.hasImage);
+        IllustGallery.fillTagSelect(tagSelect, illustrations);
+
+        const params = new URL(window.location.href).searchParams;
+        const query = params.get("q");
+        const tag = params.get("tag");
+        const sort = params.get("sort");
+        if (query) searchInput.value = query;
+        if (tag && IllustGallery.collectTags(illustrations).some(({ tag: name }) => name === tag)) {
+          tagSelect.value = tag;
+        }
+        if (["number-desc", "number-asc", "date-desc", "date-asc"].includes(sort)) {
+          sortSelect.value = sort;
         }
 
-        imgDic["x"] = (width * rate)
-        imgDic["y"] = (heightsum - imgHeight)
-        dic.push(imgDic)
+        update();
 
-      }
-    }
-
-    return dic
-  }
-  //画像位置データ作成関数
-  function make3(json, width, div, num) {
-    let list = makeList(num)
-    let arr = makeRow(list, width, div)
-    let dic = makeDic(json, arr, width)
-    return dic
-  }
-
-  //D3描画
-  function d3main(json, dic) {
-
-    //準備　svgタグ作成と座標変換
-    let svg = d3.select("#chart").append("svg").attr("id", "svgE")
-      .attr("class", "d3svg")
-      .attr("width", pageWidth)
-      .attr("height", pageHeight)
-    let flame = svg.append("g")
-      .attr("transform", `translate(${pageWidth / 2},${0})`)
-
-
-    let gFlame = flame.append("g")
-      .attr("transform", `translate(${-mainWidth / 2},${0})`)
-
-    //描画
-    let g = gFlame.selectAll("g").data(dic).join("g")
-      .attr("transform", (d, i) => {
-        return `translate(${d.x},${d.y}) scale(${1})`
-      })
-    const img = g.append("image").attr("class", "image")
-      .attr("href", (d, i) => `illusts/s/${d.num}.png`)
-      .attr("height", (d, i) => {
-        return d.height
-      })
-
-    //animation
-    let albumMode = true //when preview is open=>false
-    let gAnim = g.on('click', function (d, i) {
-      if (albumMode) {
-
-        //add background rect
-        let rect = gFlame.append("rect")
-          .attr("x", 0)
-          .attr("y", 0)
-          .attr("width", mainWidth)
-          .attr("height", pageHeight)
-          .attr("fill", "var(--c7)")
-          .attr("opacity", 0.9)
-        //選択解除時
-        rect.on('click', function (d, i) {
-          gFlame.selectAll("g")
-            .attr("transform", (d, i) => {
-              document.title = "illust archive"
-
-              return `translate(${d.x},${d.y}) scale(${1})`
-            })
-          // gFlame.selectAll("circle").remove()
-          rect.remove()
-          preview.remove()
-          title.remove()
-          titleRect.remove()
-          gFlame.selectAll(".image")
-            .attr("height", (d, i) => {
-              return d.height
-            })
-          albumMode = true
-        })
-
-
-
-        //説明欄背景
-        const titleRect = d3.select(this).append("rect")
-          .attr("x", d.width / d.height * box * 0.7 / 2)
-          .attr("y", 0)
-          .attr("width", (d, i) => {
-            document.title = d.num + ".png"
-            window.history.replaceState(null, null, '?n=' + d.num)
-  
-            //           let p = url.searchParams.get("p");
-            // if (!p) {
-            //   p = "x"
-            //   url.searchParams.append('p', p);
-            //   location.href = url
-            // }
-            let x = d.width / d.height * box * 0.7
-            if (d.width > d.height) {
-              x = box * 0.7
-            }
-            return `${box}`
-          })
-          .attr("height", box * 0.7)
-          .attr("fill", "#222")
-          .attr("opacity", 1)
-
-        //絵の説明
-        const title = d3.select(this)
-          .append("foreignObject")
-          .attr("x", (d, i) => {
-            let x = d.width / d.height * box * 0.7
-            if (d.width > d.height) {
-              x = box * 0.7
-            }
-            return `${x}`
-          })
-          .attr("y", "0")
-          .attr("width", (d, i) => {
-            let x = mainWidth / 2 - d.width / d.height * box * 0.7 / 2
-            return x
-          })
-          .attr("height", 1000)
-          .attr("font-size", `3em`)
-          .attr("style", "text-align:center")
-          .html((d, i) => {
-            return d.num
-              + "<br> width: " + d.widthR + "px height: " + d.heightR + "px"
-              + "<br>" + `<a href="illusts/${d.num}.png">original image</a>`
-              + "<br>" + `<a href="5.html?n=${d.num}">page</a>`
-          })
-
-
-        //フルサイズ画像の表示
-        const preview = d3.select(this).append("image")
-          .attr("href", (d, i) => `illusts/${d.num}.png`)
-          .attr("height", (d, i) => {
-            return d.height
-          })
-        //表示を最前面に
-        let d3g = d3.select(this)
-        svgz_element(d3g.node()).toTop();
-
-
-        //gを画面中央に移動
-        d3.select(this).transition().delay(0).duration(150)
-          .attr("transform", (di, ii) => {
-            // let r = Math.sqrt(di.width ** 2 + di.height ** 2)
-            // let x = mainWidth / 2 - viewHeight * di.width / (r * 2)
-            let x = mainWidth / 2 - 0.5 * (di.width / di.height * box * 0.7)
-            if (di.width > di.height) {
-              x = mainWidth / 2 - box * 0.7 / 2
-            }
-            // let h = viewHeight * di.height / r
-            // let y = window.scrollY + (viewHeight - h) / 2
-            let y = window.pageYOffset
-            return `translate(${x},${y}) scale(${1})`
-          })
-        //画像サイズ変更
-        d3.select(this).selectAll("image").transition().delay(0).duration(150)
-          .attr("height", (d, i) => {
-            let result = box * 0.7//縦長の場合
-            if (d.width > d.height) {
-              result = box * 0.7 * d.height / d.width
-            }
-
-            // let r = Math.sqrt(d.width ** 2 + d.height ** 2)
-            // let h = viewHeight * d.height / r
-            return `${result}`
-          })
-
-        albumMode = false
-
-      }
-    })
-  }
-
-  //main
-  fetch("json/illusts.json")
-    .then(response => { return response.json(); })
-    .then(json => {
-
-      main(json)
-      d3main(json, dic)
-
-    })
-</script>
+        const requested = params.get("n");
+        if (requested) {
+          const index = filtered.findIndex((item) => item.numText === requested);
+          if (index >= 0) openDetail(index);
+        }
+      }).catch((error) => {
+        console.error("作品データの読み込みエラー:", error);
+        resultSummary.textContent = "作品データを読み込めませんでした";
+      });
+    })();
+  </script>
+</body>
 
 </html>

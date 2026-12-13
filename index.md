@@ -111,24 +111,11 @@ categories: main
   const missing = new Set();
 
   function availableItems() {
-    const tag = tagSelect.value;
-    return illustrations.filter((item) => {
-      return !missing.has(item.num) && (tag === "" || item.tags.includes(tag));
-    });
+    return IllustGallery.filterByTag(illustrations, tagSelect.value, missing);
   }
 
   function fillTags() {
-    const allOption = document.createElement("option");
-    allOption.value = "";
-    allOption.textContent = "すべてのタグ";
-    tagSelect.replaceChildren(allOption);
-
-    IllustGallery.collectTags(illustrations).forEach(({ tag, count }) => {
-      const option = document.createElement("option");
-      option.value = tag;
-      option.textContent = `${tag} (${count})`;
-      tagSelect.appendChild(option);
-    });
+    IllustGallery.fillTagSelect(tagSelect, illustrations);
   }
 
   function appendTextMeta(parts) {
@@ -145,14 +132,15 @@ categories: main
     if (tagSelect.value) params.set("tag", tagSelect.value);
     link.href = `./5.html?${params.toString()}`;
     image.hidden = false;
-    image.src = `./illusts/${encodeURIComponent(item.numText)}.png`;
+    image.src = IllustGallery.imagePath(item, "./illusts/");
     image.alt = item.title ? `No.${item.numText} ${item.title}` : `No.${item.numText}`;
     image.width = item.width;
     image.height = item.height;
 
     const parts = [document.createTextNode(`No: ${item.numText}`)];
     if (item.title) parts.push(document.createTextNode(item.title));
-    if (item.date) parts.push(document.createTextNode(item.date));
+    const dateInfo = IllustGallery.getDateInfo(item);
+    if (dateInfo.value) parts.push(document.createTextNode(dateInfo.value));
     item.tags.forEach((tag) => {
       const tagButton = document.createElement("button");
       tagButton.type = "button";
