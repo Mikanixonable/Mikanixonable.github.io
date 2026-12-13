@@ -58,6 +58,27 @@
     return value.split(",").map((tag) => tag.trim()).filter(Boolean);
   }
 
+  function parseColorList(value) {
+    const matches = String(value || "").match(/#[0-9a-fA-F]{6}/g);
+    return matches ? matches.map((color) => color.toLowerCase()) : [];
+  }
+
+  function parseFloatList(value) {
+    const matches = String(value || "").match(/\d*\.?\d+(?:e[+-]?\d+)?/gi);
+    if (!matches) return [];
+    return matches.map(Number).filter(Number.isFinite);
+  }
+
+  function parseDateValue(value) {
+    const match = String(value || "").match(/(\d{4})[-/:年](\d{1,2})[-/:月](\d{1,2})/);
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    return new Date(year, month - 1, day).getTime();
+  }
+
   function normalizeIllustration(row) {
     const numText = (row.num || "").trim();
     const num = toNumber(numText);
@@ -73,9 +94,13 @@
       size,
       title: row.title || "",
       date: row.date || "",
+      twitterDate: row.twitterDate || "",
+      fileCreatedAt: row.fileCreatedAt || "",
       tags: splitTags(row.tags || ""),
       description: row.description || "",
       twitter: row.twitter || "",
+      colors: parseColorList(row.color),
+      colorRates: parseFloatList(row.colorRate),
       hasImage: width > 0 && height > 0 && size > 0
     };
   }
@@ -124,12 +149,53 @@
       .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, "ja"));
   }
 
+  function fillTagSelect(select, items, allLabel = "すべてのタグ") {
+    const allOption = document.createElement("option");
+    allOption.value = "";
+    allOption.textContent = allLabel;
+    select.replaceChildren(allOption);
+
+    const tags = collectTags(items);
+    tags.forEach(({ tag, count }) => {
+      const option = document.createElement("option");
+      option.value = tag;
+      option.textContent = `${tag} (${count})`;
+      select.appendChild(option);
+    });
+    return tags;
+  }
+
+  function filterByTag(items, tag, excludedNums) {
+    const excluded = excludedNums instanceof Set ? excludedNums : new Set(excludedNums || []);
+    return items.filter((item) => {
+      return !excluded.has(item.num) && (!tag || item.tags.includes(tag));
+    });
+  }
+
+  function imagePath(item, base = "illusts/") {
+    return `${base}${encodeURIComponent(item.numText)}.png`;
+  }
+
+  function getDateInfo(item) {
+    if (item.date) return { value: item.date, label: "date", time: parseDateValue(item.date) };
+    if (item.twitterDate) return { value: item.twitterDate, label: "twitter date", time: parseDateValue(item.twitterDate) };
+    if (item.fileCreatedAt) return { value: item.fileCreatedAt, label: "file date", time: parseDateValue(item.fileCreatedAt) };
+    return { value: "", label: "date", time: null };
+  }
+
   global.IllustGallery = {
     parseCSV,
     normalizeRows,
     load,
     hasImage,
     chooseRandom,
-    collectTags
+    collectTags,
+    fillTagSelect,
+    filterByTag,
+    imagePath,
+    getDateInfo,
+    parseColorList,
+    parseFloatList,
+    parseDateValue
   };
 })(window);
