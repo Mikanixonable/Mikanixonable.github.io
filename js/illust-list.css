@@ -1,0 +1,86 @@
+.illustListPage {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 1rem clamp(0.75rem, 2vw, 1.5rem) 3rem;
+  box-sizing: border-box;
+}
+
+.illustListHeader {
+  margin-bottom: 1.25rem;
+}
+
+.illustListHeader h1 {
+  margin: 0.35rem 0;
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+}
+
+.illustListHeader p {
+  margin: 0.35rem 0;
+  color: var(--c7);
+}
+
+.illustListNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  font-size: 0.95rem;
+}
+
+.illustGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.illustCard {
+  margin: 0;
+  overflow: hidden;
+  background: var(--b2);
+  border: 1px solid var(--b3);
+  border-radius: 0.75rem;
+}
+
+.illustCard:focus-within,
+.illustCard:hover {
+  border-color: var(--c3);
+}
+
+.illustCard a {
+  display: block;
+}
+
+.illustCard img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--b1);
+}
+
+.illustCard figcaption {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.65rem;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.illustNum {
+  font-weight: 700;
+}
+
+.illustTitle {
+  overflow-wrap: anywhere;
+}
+
+.illustDate {
+  color: var(--c7);
+  font-size: 0.78rem;
+}
+
+@media (max-width: 480px) {
+  .illustGrid {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 0.7rem;
+  }
+}

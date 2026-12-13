@@ -18,4 +18,6 @@
 - `_layouts/` の共通部品は `_includes/` に集約してある (`mathjax-head.html`, `site-scripts.html`)。mermaid 初期化・コードブロック装飾・音声ボタンはそこを編集する
 - `md/blog.css` は `md/style.css` の `@import` + 背景色オーバーライドのみ。共通の見た目は `md/style.css` を編集する
 - `json/illust.csv` は Shift_JIS。フロントでパースする時は `js/illust-gallery.js` (`IllustGallery.load`) を使う。`twitterDate` (Snowflake ID から推定した投稿日) と `fileCreatedAt` (PNG メタデータの作成日) は `py/update_illust_csv.py` で再生成できる派生データで、作品そのものの制作日とは限らない
+- `3.html`, `10.html` から `15.html`, `20.html` は `py/update_illust_list_pages.py` で `json/illust.csv` から再生成する静的一覧。手動編集よりスクリプトを更新する
+- 一覧用の軽量画像は `illusts/s/*.webp`。`py/update_illust_thumbs.py` で増分再生成できる
 - `musics/` と `photos/` はリポジトリに含まれない (ローカル保管)
