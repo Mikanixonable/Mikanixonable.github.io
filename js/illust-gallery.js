@@ -176,6 +176,10 @@
     return `${base}${encodeURIComponent(item.numText)}.png`;
   }
 
+  function thumbnailPath(item, base = "illusts/s/") {
+    return `${base}${encodeURIComponent(item.numText)}.webp`;
+  }
+
   function getDateInfo(item) {
     if (item.date) return { value: item.date, label: "date", time: parseDateValue(item.date) };
     if (item.twitterDate) return { value: item.twitterDate, label: "twitter date", time: parseDateValue(item.twitterDate) };
@@ -193,6 +197,7 @@
     fillTagSelect,
     filterByTag,
     imagePath,
+    thumbnailPath,
     getDateInfo,
     parseColorList,
     parseFloatList,
