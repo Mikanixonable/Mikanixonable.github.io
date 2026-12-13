@@ -33,50 +33,18 @@
 
 <script src="js/d3v7.js"></script>
 <script type="text/javascript" src="js/svg-z-order.js"></script>
+<script src="js/illust-gallery.js"></script>
 <script>
 
 
 
 
-  fetch("json/illust.csv")
-    .then(response => response.arrayBuffer())
-    .then(binary => {
-      let csv = new TextDecoder('shift-jis').decode(binary)
-      let dics = csv2dic(csv)
-      main2(dics)
-    })
+  IllustGallery.load("json/illust.csv")
+    .then(dics => main2(dics))
     .catch(error => {
       console.error('CSVの読み込みエラー:', error);
     })
 
-  function csv2dic(csv) {
-    //文字列ファイルのcsvをパースし二次元配列へ
-    function pard(csv) {
-      let tmp = [];
-      csv = csv.replace(/("[^"]*")+/g, (match) => {
-        tmp.push(match.slice(1, -1).replace(/""/g, '"')); return '[TMP]';
-      });
-      return csv.split("\n").map((row) => {
-        return row.split(',').map((val) => val === '[TMP]' ? tmp.shift() : val)
-      });
-    }
-
-    //csvを辞書化
-    let lines = pard(csv)
-    const header = lines[0];
-    const dics = [];
-    for (let i = 1; i < lines.length; i++) {
-      const v = lines[i];
-      if (v.length === header.length) {
-        const dic = {};
-        for (let j = 0; j < header.length; j++) {
-          dic[header[j]] = v[j];
-        }
-        dics.push(dic);
-      }
-    }
-    return dics
-  };
 
   function main2(dics) {
     //準備
