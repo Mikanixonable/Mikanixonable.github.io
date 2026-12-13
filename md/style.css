@@ -1,9 +1,6 @@
 :root {
-  --b1: #181921;
   --b2: #1a2638;
   --b3: #323e52;
-  --b4: #323e52;
-  --b4: #1a2a2c;
 }
 
 body {
@@ -243,6 +240,31 @@ blockquote {
   margin: 0;
   padding: 0 0 0 20px;
 
+}
+
+
+/* コピーボタン用の追加スタイル */
+.highlight {
+  position: relative; /* ボタンの絶対配置の基準位置 */
+}
+
+.copy-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 4px 8px;
+  background-color: rgba(50, 62, 82, 0.8);
+  color: white;
+  border: 1px solid #1a2638;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  z-index: 10;
+  transition: background-color 0.2s;
+}
+
+.copy-btn:hover {
+  background-color: rgba(50, 62, 82, 1);
 }
 
 .codepre:before {

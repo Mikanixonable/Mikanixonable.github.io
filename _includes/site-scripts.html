@@ -1,30 +1,3 @@
-<!doctype html>
-<html lang="{{ site.lang | default: 'ja' }}">
-
-<head>
-  <meta charset="utf-8">
-  <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#00B393">
-  <link rel="stylesheet" href="./md/style.css">
-  <script
-    type="text/x-mathjax-config">MathJax.Hub.Config({tex2jax:{inlineMath:[['\$','\$'],['\\(','\\)']],processEscapes:true},CommonHTML: {matchFontHeight:false}});</script>
-  <script type="text/javascript" async
-    src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-MML-AM_CHTML"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-  {% seo %}
-</head>
-
-<body onload="initializeMermaid()">
-  <!-- <div class="menu">
-    {:toc}
-  </div> -->
-  <div class="wrapper">
-    {{ content }}
-  </div>
-
-</body>
-
-</html>
 <script src="https://unpkg.com/mermaid@10.5.1/dist/mermaid.min.js"></script>
 <script>
   function initializeMermaid() {
@@ -50,31 +23,57 @@
     );
   }
 
-  let sheets = document.styleSheets
-  let sheet = sheets[sheets.length - 1];
-  let elms = document.querySelectorAll("code");
-  for (let i = 0; i < elms.length; i++) {
-    let elm = elms[i]
+  // コードブロックだけを装飾する (インラインコードは対象外)
+  // CORSエラーを回避するため、動的ルール用のstyleタグを新規生成
+  const dynamicStyle = document.createElement('style');
+  document.head.appendChild(dynamicStyle);
+  const sheet = dynamicStyle.sheet;
+
+  const codeElms = document.querySelectorAll("pre > code");
+  for (let i = 0; i < codeElms.length; i++) {
+    const elm = codeElms[i];
 
     // <div class="language-shell highlighter-rouge">
     // <div class="highlight">
     // <pre class="highlight">
     // <code>
-    // から「python」を抽出
-    let langName = elm
-      .parentElement
-      .parentElement
-      .parentElement
-      .className
-      .match(/language-(\S+)\s/)[1]
+    // から「shell」を抽出。言語指定が無ければ text
+    const match = elm.closest('[class*="language-"]')?.className.match(/language-(\S+)/);
+    const langName = match ? match[1] : "text";
 
-    if (langName != "mermaid") {
-      elm.classList.add("code")
-      elm.parentElement.classList.add("codepre")
-      elm.parentElement.classList.add("codepre" + i)
+    if (langName === "mermaid") {
+      elm.parentElement.classList.add("mermaidpre");
+    } else {
+      elm.classList.add("code");
+      elm.parentElement.classList.add("codepre");
+      elm.parentElement.classList.add("codepre" + i);
       sheet.insertRule(
         `.codepre${i}:before { content: "${langName}";}`,
-        sheet.cssRules.length);
+        sheet.cssRules.length
+      );
+
+      // --- コピーボタン生成と機能追加 ---
+      const highlightDiv = elm.closest("div.highlight");
+      if (highlightDiv) {
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "copy-btn";
+        copyBtn.innerText = "Copy";
+
+        copyBtn.addEventListener("click", () => {
+          navigator.clipboard.writeText(elm.innerText).then(() => {
+            copyBtn.innerText = "Copied!";
+            setTimeout(() => {
+              copyBtn.innerText = "Copy";
+            }, 2000); // 2秒後に元のテキストに戻す
+          }).catch(err => {
+            console.error('コピー失敗:', err);
+            copyBtn.innerText = "Error";
+          });
+        });
+
+        // <div class="highlight"> の中にボタンを配置
+        highlightDiv.appendChild(copyBtn);
+      }
     }
   }
 </script>
