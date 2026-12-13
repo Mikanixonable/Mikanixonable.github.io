@@ -12,3 +12,10 @@
 
 - 変更したら、特に指示がない限りコミットする。自分の変更だけを含める
 - push は頼まれた時だけ (push すると本番に公開される)
+
+## サイト構造メモ
+
+- `_layouts/` の共通部品は `_includes/` に集約してある (`mathjax-head.html`, `site-scripts.html`)。mermaid 初期化・コードブロック装飾・音声ボタンはそこを編集する
+- `md/blog.css` は `md/style.css` の `@import` + 背景色オーバーライドのみ。共通の見た目は `md/style.css` を編集する
+- `json/illust.csv` は Shift_JIS。フロントでパースする時は `js/illust-gallery.js` (`IllustGallery.load`) を使う
+- `musics/` と `photos/` はリポジトリに含まれない (ローカル保管)
