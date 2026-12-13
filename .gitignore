@@ -7,3 +7,6 @@
 # Windows Explorer metadata
 desktop.ini
 Thumbs.db
+
+# Python bytecode cache
+__pycache__/
