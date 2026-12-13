@@ -33,7 +33,9 @@ body {
 
 
 #headerSVG {
-  max-width: 660px;
+  display: block;
+  width: min(84vw, 660px);
+  height: auto;
   max-height: 400px;
 }
 

@@ -8,13 +8,15 @@
   <link rel="stylesheet" href="./md/style.css">
    
   {% include mathjax-head.html %}
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   {% seo %}
 </head>
 
 <body onload="initializeMermaid()">
-  <svg id="headerSVG" version="1.1" baseProfile="full" width="84vw" height="50vw" viewbox="0 0 350 200"
-      xmlns="http://www.w3.org/2000/svg">
+  <svg id="headerSVG" version="1.1" baseProfile="full" width="350" height="200" viewBox="0 0 350 200"
+      xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="headerSVGTitle headerSVGDescription">
+      <title id="headerSVGTitle">月面植物園</title>
+      <desc id="headerSVGDescription">みかぶるのホームページ。SNSへのリンク集。</desc>
       <a href="https://twitter.com/Mikanixonable">
         <g transform="translate(60,60)">
           <circle cx="0" cy="0" r="50" fill="#1C96E8" />

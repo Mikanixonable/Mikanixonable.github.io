@@ -1,7 +1,8 @@
 <script src="https://unpkg.com/mermaid@10.5.1/dist/mermaid.min.js"></script>
 <script>
   function initializeMermaid() {
-    mermaid.initialize({
+    if (typeof window.mermaid === "undefined") return;
+    window.mermaid.initialize({
       "theme": "base",
       "fontFamily": "TimesNewRoman Times Serif",
       "themeVariables": {
@@ -17,10 +18,19 @@
         "tertiaryBorderColor": "slategray"
       }
     });
-    window.mermaid.init(
-      undefined,
-      document.querySelectorAll('.language-mermaid'),
-    );
+    if (typeof window.mermaid.run === "function") {
+      const runResult = window.mermaid.run({ querySelector: '.language-mermaid' });
+      if (runResult && typeof runResult.catch === "function") {
+        runResult.catch((error) => {
+          console.error('mermaidの描画エラー:', error);
+        });
+      }
+    } else if (typeof window.mermaid.init === "function") {
+      window.mermaid.init(
+        undefined,
+        document.querySelectorAll('.language-mermaid'),
+      );
+    }
   }
 
   // コードブロックだけを装飾する (インラインコードは対象外)
@@ -82,14 +92,22 @@
   function btn(filePath, button) {
     if (!audioElements[filePath]) {
       // 新しい音声ファイルを再生
-      audioElements[filePath] = new Audio(filePath);
-      audioElements[filePath].play();
-      button.classList.add('playing'); // ボタンのスタイルを変更
-      // 音声再生終了時のイベントハンドラを設定
-      audioElements[filePath].addEventListener('ended', function () {
+      const audio = new Audio(filePath);
+      audioElements[filePath] = audio;
+      const stop = function () {
         button.classList.remove('playing'); // ボタンのスタイルを元に戻す
         delete audioElements[filePath]; // オブジェクトから削除
-      });
+      };
+      audio.addEventListener('ended', stop);
+      audio.addEventListener('error', stop);
+      const playPromise = audio.play();
+      if (playPromise) {
+        playPromise.catch((error) => {
+          console.error('音声再生エラー:', error);
+          stop();
+        });
+      }
+      button.classList.add('playing'); // ボタンのスタイルを変更
     } else {
       // 既存の音声ファイルを停止
       audioElements[filePath].pause();
