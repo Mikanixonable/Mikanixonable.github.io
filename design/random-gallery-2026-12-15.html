@@ -57,7 +57,6 @@
   .sheet.open { transform:none; }
   .sheet dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; }
   .sheet dt { color:var(--fg3); } .sheet dd { margin:0; color:var(--fg); overflow-wrap:anywhere; }
-  .sheet .tags { flex-wrap:wrap; overflow:visible; }
   .grab { width:38px; height:4px; border-radius:2px; background:var(--s3); margin:0 auto 4px; }
 
   textarea { width:100%; min-height:3rem; background:var(--s1); color:var(--fg); border:1px solid var(--line); border-radius:12px; padding:8px; font:inherit; }
@@ -83,7 +82,7 @@
 const VARIANTS = [
   { id:"A", name:"A 下バー", desc:"画像の下に情報行・タグ・ボタンを積む。最も素直。" },
   { id:"B", name:"B 全面+ガラス", desc:"画像を全面に出し、操作は半透明の板 (常時表示)。板の高さ分だけ画像の下に余白を取り、画像・ボタン・タグが重ならない。" },
-  { id:"C", name:"C 最小+引き出し", desc:"通常は No.・タイトル・ボタンだけ。ⓘで詳細 (リンク・サイズ・日付・説明・全タグ) が下から出る。" }
+  { id:"C", name:"C 最小+引き出し", desc:"通常は No.・タイトル・ボタンだけ。タグは常に表示。ⓘで詳細 (リンク・サイズ・日付・説明) が下から出る。" }
 ];
 const ASPECTS = [["any","ランダム"],["tall","縦長"],["wide","横長"],["sq","正方形"]];
 let data = [], variant = "A", aspect = "any", cur = null;
@@ -113,8 +112,8 @@ function render() {
   } else if (variant === "B") {
     ph.innerHTML = `<div class="v vB">${img}<div class="bar">${tg}<div class="row">${info}<button class="btn" id="next">ランダム</button></div></div></div>`;
   } else {
-    ph.innerHTML = `<div class="v vC">${img}<div class="bar"><div class="row">${info}<button class="ico" id="more" aria-label="詳細">ⓘ</button><button class="btn" id="next">ランダム</button></div></div>
-      <div class="sheet" id="sheet"><div class="grab"></div><dl><dt>No.</dt><dd>${d.n}</dd><dt>title</dt><dd>${esc(d.t) || "-"}</dd><dt>w×h</dt><dd>${d.w}×${d.h}</dd><dt>link</dt><dd>illusts/${d.n}.png</dd></dl>${tg}</div></div>`;
+    ph.innerHTML = `<div class="v vC">${img}<div class="bar">${tg}<div class="row">${info}<button class="ico" id="more" aria-label="詳細">ⓘ</button><button class="btn" id="next">ランダム</button></div></div>
+      <div class="sheet" id="sheet"><div class="grab"></div><dl><dt>No.</dt><dd>${d.n}</dd><dt>title</dt><dd>${esc(d.t) || "-"}</dd><dt>w×h</dt><dd>${d.w}×${d.h}</dd><dt>link</dt><dd>illusts/${d.n}.png</dd></dl></div></div>`;
     $("#more").onclick = () => $("#sheet").classList.toggle("open");
     $("#sheet .grab").onclick = () => $("#sheet").classList.remove("open");
   }
