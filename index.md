@@ -56,9 +56,13 @@ categories: main
 <div id="randomg"></div>
 <script>
 let randomg = document.getElementById("randomg");
-let rand = Math.floor(Math.random()*570)+1
-randomg.innerHTML = `<a href="./5.html?n=${rand}"><img src="./illusts/${rand}.png"/></a>`;
-randomg.innerHTML += `<p>No: ${rand}</p>`
+function showRandom(retry) {
+  let rand = Math.floor(Math.random()*570)+1
+  randomg.innerHTML = `<a href="./5.html?n=${rand}"><img src="./illusts/${rand}.png"/></a>`;
+  randomg.innerHTML += `<p>No: ${rand}</p>`
+  randomg.querySelector("img").onerror = () => { if (retry > 0) showRandom(retry - 1) }  // 画像のない番号なら引き直す
+}
+showRandom(20)
 </script>
 
 ## コンテンツ

@@ -129,7 +129,9 @@
         const url = new URL(window.location.href)
         const requested = url.searchParams.get("n")
         const requestedIllustration = illustrations.find(p => p.num == requested)
-        const selected = requestedIllustration || illustrations[Math.floor(Math.random() * illustrations.length)]
+        const withImage = illustrations.filter(p => Number(p.width) > 0 && Number(p.height) > 0 && Number(p.size) > 0)
+        const pool = withImage.length > 0 ? withImage : illustrations
+        const selected = requestedIllustration || pool[Math.floor(Math.random() * pool.length)]
 
         if (!requestedIllustration) {
           url.searchParams.set('n', selected.num)
