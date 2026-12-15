@@ -20,4 +20,6 @@
 - `json/illust.csv` は Shift_JIS。フロントでパースする時は `js/illust-gallery.js` (`IllustGallery.load`) を使う。`twitterDate` (Snowflake ID から推定した投稿日) と `fileCreatedAt` (PNG メタデータの作成日) は `py/update_illust_csv.py` で再生成できる派生データで、作品そのものの制作日とは限らない
 - `3.html`, `10.html` から `15.html`, `20.html` は `py/update_illust_list_pages.py` で `json/illust.csv` から再生成する静的一覧。手動編集よりスクリプトを更新する
 - 一覧用の軽量画像は `illusts/s/*.webp`。`py/update_illust_thumbs.py` で増分再生成できる
+- `536.html` はサイトマップの自動版。ビルド時の `site.static_files` / `site.pages` から数字名のページを列挙し、各ページのタイトルを fetch して描く。ページを増減しても編集不要。旧版 (`1.html`, `535.html`) もリンクを残している
+- ページの内容を大きく変えるときは既存ファイルを上書きせず新しい番号で作り、古いページはファイルもリンクも残す (消すのは指示があったときだけ)
 - `musics/` と `photos/` はリポジトリに含まれない (ローカル保管)

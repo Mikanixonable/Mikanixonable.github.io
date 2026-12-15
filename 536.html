@@ -1,0 +1,355 @@
+---
+---
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>サイトマップ 自動</title>
+  <meta content="ビルド時のページ一覧から自動で作るサイトマップ" genre="">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="js/style.css">
+  <style>
+    body {
+      background-color: var(--c1);
+      color: var(--c2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 0 3em;
+      font-size: 1em;
+      font-family: 'Franklin Gothic Medium', Arial, sans-serif;
+    }
+    h1 {
+      margin: 1em 0 0.2em;
+      font-size: 4em;
+      font-weight: normal;
+    }
+    .note {
+      max-width: 46em;
+      margin: 0.4em 1em;
+      color: var(--c7);
+      line-height: 1.6;
+      text-align: center;
+    }
+    .statusPanel {
+      width: min(42em, 90vw);
+      margin: 1.2em 0 0.5em;
+    }
+    progress {
+      width: 100%;
+      height: 0.7em;
+      accent-color: var(--c6);
+    }
+    #status {
+      margin-top: 0.4em;
+      color: var(--c7);
+      font-size: 0.85em;
+      text-align: center;
+    }
+    #filters {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5em;
+      margin: 1em 1em 0;
+    }
+    #filters button {
+      border: 1px solid var(--c5);
+      border-radius: 999px;
+      background: var(--b2);
+      color: var(--c2);
+      padding: 0.35em 0.9em;
+      cursor: pointer;
+    }
+    #filters button:hover,
+    #filters button.active {
+      background: var(--c4);
+    }
+    #chart {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .svgLabel {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      color: var(--c2);
+      line-height: 1.2;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <p class="note"><a href="./">← 月面植物園</a></p>
+  <h1>Site Map</h1>
+  <p class="note">番号が大きい (新しい) ページほどオレンジに近く、小さい (古い) ページほど青に近い色になっています</p>
+  <p class="note">サイトのビルド時に存在する数字付きページを自動で一覧し、各ページのタイトルを取得して表示します。ページを追加・削除しても、このページの編集は要りません。</p>
+  <div class="statusPanel">
+    <progress id="progress" value="0" max="801"></progress>
+    <div id="status">探索準備中</div>
+  </div>
+  <div id="filters"></div>
+  <div id="chart"></div>
+
+  <script src="js/d3v7.js"></script>
+  <script>
+    const rangeEnd = 8191;
+    const concurrency = 32;
+    // ビルド時 (Jekyll) のファイル一覧。静的HTMLとMarkdownページのうち、数字名と index だけを使う
+    const sitePaths = [
+{%- for f in site.static_files -%}{%- if f.extname == ".html" -%}"{{ f.path }}",{%- endif -%}{%- endfor -%}
+{%- for p in site.pages -%}"/{{ p.path }}",{%- endfor -%}
+    ];
+    const buildId = "{{ site.time | date: '%s' }}";
+    const names = new Set();
+    sitePaths.forEach((path) => {
+      if (path.split("/").length !== 2) return; // サブフォルダ内 (notes/ や assets/ など) は除く
+      const base = path.split("/").pop().replace(/\.(html|md)$/, "");
+      if (base === "index" || /^\d+$/.test(base)) names.add(base);
+    });
+    const candidates = [...names].sort((a, b) => (a === "index" ? -1 : b === "index" ? 1 : Number(a) - Number(b)));
+    const n = Math.max(1, ...candidates.filter((d) => d !== "index").map(Number));
+    const cacheKey = `sitemap536:${buildId}`;
+
+    const progress = document.getElementById("progress");
+    const statusText = document.getElementById("status");
+
+    function cleanText(value) {
+      return (value || "").replace(/\s+/g, " ").trim();
+    }
+
+    function normalizeTitle(value) {
+      return cleanText(value).replace(/\s*\|\s*(Mikanixonable|mikanixonable\.github\.io|月面植物園)\s*$/, "");
+    }
+
+    function pageNumber(name) {
+      return name === "index" ? 0 : Number(name);
+    }
+
+    function pageUrl(name) {
+      return `./${name}.html`;
+    }
+
+    async function mapLimit(items, limit, worker) {
+      const results = new Array(items.length);
+      let next = 0;
+      async function runner() {
+        while (next < items.length) {
+          const index = next;
+          next += 1;
+          results[index] = await worker(items[index], index);
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => runner()));
+      return results;
+    }
+
+    async function probePage(name) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch(pageUrl(name), {
+          cache: "no-cache",
+          headers: { "Range": `bytes=0-${rangeEnd}` },
+          signal: controller.signal
+        });
+        if (!response.ok) return null;
+
+        const lastModified = response.headers.get("last-modified");
+        const parsedTime = lastModified ? Date.parse(lastModified) : NaN;
+        const mtime = Number.isFinite(parsedTime) ? Math.floor(parsedTime / 1000) : 0;
+        let text = "";
+        try {
+          text = await response.text();
+        } catch (error) {
+          return { name, title: name, content: "", genre: "", mtime };
+        }
+
+        const doc = new DOMParser().parseFromString(text, "text/html");
+        const htmlTitle = normalizeTitle(doc.querySelector("title")?.textContent)
+          || normalizeTitle(doc.querySelector('meta[property="og:title"]')?.getAttribute("content"));
+        const heading = cleanText(doc.querySelector("h1")?.textContent);
+        const title = htmlTitle && !/^Mikanixonable(\s*\||$)/.test(htmlTitle)
+          ? htmlTitle
+          : heading || htmlTitle || name;
+        const genre = cleanText(doc.querySelector("meta[genre]")?.getAttribute("genre"));
+        const content = cleanText(doc.querySelector('meta[name="description"]')?.getAttribute("content"))
+          || cleanText(doc.querySelector("meta[content]")?.getAttribute("content"));
+
+        return { name, title, content, genre, mtime };
+      } catch (error) {
+        return null;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    async function scanPages() {
+      if (location.protocol === "file:") {
+        throw new Error("file:// ではfetchできません。HTTPサーバー経由で開いてください");
+      }
+
+      try {
+        const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+        if (Array.isArray(cached) && cached.length > 0) return cached;
+      } catch (error) { /* キャッシュが読めなければ取得し直す */ }
+
+      const total = candidates.length;
+      let done = 0;
+      let found = 0;
+      progress.max = total;
+
+      const results = await mapLimit(candidates, concurrency, async (name) => {
+        const result = await probePage(name);
+        done += 1;
+        if (result) found += 1;
+        progress.value = done;
+        statusText.textContent = `探索中 ${done}/${total} / ${found}件`;
+        return result;
+      });
+
+      const pages = results
+        .filter(Boolean)
+        .sort((a, b) => pageOrderSafe(a.name) - pageOrderSafe(b.name));
+      try {
+        Object.keys(localStorage).filter((k) => k.startsWith("sitemap536:") && k !== cacheKey).forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem(cacheKey, JSON.stringify(pages));
+      } catch (error) { /* 保存できなくても表示はできる */ }
+      return pages;
+    }
+
+    function pageOrderSafe(name) {
+      const value = pageNumber(name);
+      return Number.isFinite(value) ? value : n + 1;
+    }
+
+    function d3main(json) {
+      const maxWidth = document.documentElement.clientWidth * 0.95;
+      const width = maxWidth * 0.9;
+      const r = width / 20;
+      const chartHeight = (Math.floor(n / 10) + 6) * 2 * r;
+      const colorScale = d3.scaleSequential()
+        .domain([-0.5, 2.3])
+        .interpolator(d3.interpolateCubehelixDefault);
+
+      function positionForNumber(number) {
+        return [
+          -width / 2 + r + 2 * r * (number % 10),
+          Math.floor(number / 10) * 2 * r + 150
+        ];
+      }
+
+      function positionForName(name) {
+        return positionForNumber(pageOrderSafe(name));
+      }
+
+      function colorFor(d) {
+        return colorScale(pageOrderSafe(d.name) / n);
+      }
+
+      const svg = d3.select("#chart").append("svg")
+        .attr("class", "d3svg")
+        .attr("width", maxWidth)
+        .attr("height", chartHeight)
+        .attr("viewBox", `0 0 ${maxWidth} ${chartHeight}`);
+      const frame = svg.append("g")
+        .attr("transform", `translate(${maxWidth / 2},${2 * r})`);
+
+      const links = frame.selectAll("a.page")
+        .data(json, (d) => d.name)
+        .join("a")
+        .attr("class", "page")
+        .attr("href", (d) => pageUrl(d.name))
+        .attr("transform", "translate(0,0)");
+
+      links.append("circle")
+        .attr("r", r)
+        .attr("fill", colorFor)
+        .attr("opacity", "1");
+
+      links.append("text")
+        .text((d) => d.name)
+        .attr("y", -r * 0.38)
+        .attr("font-size", Math.max(10, r * 0.45))
+        .attr("text-anchor", "middle")
+        .attr("alignment-baseline", "central")
+        .attr("fill", "var(--c2)")
+        .attr("pointer-events", "none");
+
+      const label = links.append("foreignObject")
+        .attr("x", -r * 0.72)
+        .attr("y", -r * 0.08)
+        .attr("width", r * 1.44)
+        .attr("height", r * 0.72)
+        .attr("pointer-events", "none");
+      label.append("xhtml:div")
+        .attr("class", "svgLabel")
+        .style("font-size", `${Math.max(6, r * 0.18)}px`)
+        .text((d) => d.title);
+
+      links.append("title")
+        .text((d) => `${d.name}: ${d.title}`);
+
+      links.on("mouseover", function () {
+        d3.select(this).select("circle").attr("opacity", "0.4");
+      }).on("mouseout", function () {
+        d3.select(this).select("circle").attr("opacity", "1");
+      });
+
+      function arrange(genre) {
+        const matching = genre
+          ? json.filter((d) => d.genre === genre).map((d) => d.name).sort((a, b) => pageOrderSafe(a) - pageOrderSafe(b))
+          : [];
+        links.transition()
+          .duration(500)
+          .attr("transform", (d) => {
+            if (!genre) {
+              const [x, y] = positionForName(d.name);
+              return `translate(${x},${y})`;
+            }
+            if (d.genre === genre) {
+              const [x, y] = positionForNumber(matching.indexOf(d.name));
+              return `translate(${x},${y})`;
+            }
+            const [x, y] = positionForName(d.name);
+            return `translate(${x},${y + 8 * r})`;
+          })
+          .style("opacity", (d) => !genre || d.genre === genre ? "1" : "0.35");
+      }
+
+      const preferredGenres = ["illust", "font", "math", "3D", "conlang", "main"];
+      const foundGenres = new Set(json.map((d) => d.genre).filter(Boolean));
+      const genres = preferredGenres.filter((d) => foundGenres.has(d))
+        .concat([...foundGenres].filter((d) => !preferredGenres.includes(d)).sort());
+      const filters = d3.select("#filters");
+      const filterButtons = filters.selectAll("button")
+        .data(["reset", ...genres])
+        .join("button")
+        .text((d) => d)
+        .on("click", (event, genre) => {
+          filterButtons.classed("active", (d) => d === genre);
+          arrange(genre === "reset" ? null : genre);
+        });
+
+      links.transition()
+        .duration(600)
+        .attr("transform", (d) => {
+          const [x, y] = positionForName(d.name);
+          return `translate(${x},${y})`;
+        });
+
+      statusText.textContent = `${json.length}件のページ (ビルド時の一覧 ${candidates.length}件から)`;
+    }
+
+    scanPages()
+      .then(d3main)
+      .catch((error) => {
+        statusText.textContent = `探索に失敗しました: ${error.message}`;
+      });
+  </script>
+</body>
+</html>
