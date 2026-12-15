@@ -8,3 +8,4 @@ kramdown:
 exclude:
  - AGENTS.md
  - CLAUDE.md
+ - design

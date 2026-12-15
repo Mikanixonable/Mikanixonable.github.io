@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>タグページ案 (tag.html?tag=…)</title>
+<style>
+  :root { --bg:#fafafa; --fg:#222; --mut:#777; --line:#ddd; --card:#fff; --acc:#2a6fdb; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181b; --fg:#e6e6e6; --mut:#9aa0a6; --line:#33373d; --card:#1e2125; --acc:#6ea8ff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.6 system-ui, sans-serif; padding:1rem; }
+  h1 { font-size:1.2rem; margin:0 0 .25rem; }
+  h2 { font-size:1rem; margin:1.6rem 0 .4rem; }
+  p.note { color:var(--mut); margin:.2rem 0 .8rem; font-size:.9rem; }
+  .tabs { display:flex; gap:.4rem; flex-wrap:wrap; margin:.8rem 0; }
+  .tabs button, .pick, .chip, .sort button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:.5rem; padding:.3rem .8rem; cursor:pointer; }
+  .tabs button[aria-selected="true"], .chip[aria-current="true"], .sort button[aria-pressed="true"] { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .pick { margin-left:auto; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:.8rem; padding:1rem; }
+  .url { font:13px/1.4 ui-monospace, Consolas, monospace; color:var(--mut); margin:0 0 .6rem; word-break:break-all; }
+  .head { display:flex; align-items:baseline; gap:.6rem; flex-wrap:wrap; margin-bottom:.6rem; }
+  .head .tag { font-size:1.4rem; font-weight:700; }
+  .head .cnt { color:var(--mut); }
+  .head a { color:var(--acc); }
+  .chips { display:flex; flex-wrap:wrap; gap:.3rem; margin-bottom:.8rem; }
+  .chip { padding:.1rem .6rem; font-size:.85rem; border-radius:99px; }
+  .sort { display:flex; gap:.3rem; margin-left:auto; }
+  .sort button { padding:.1rem .6rem; font-size:.85rem; }
+  /* horizontal masonry: 行の高さをそろえ、幅は縦横比で伸縮。最終行は広げない */
+  .jg { display:flex; flex-wrap:wrap; gap:var(--gap,4px); }
+  .jg::after { content:""; flex-grow:1e6; }
+  .jg a { position:relative; display:block; flex-grow:var(--r); flex-basis:calc(var(--r) * var(--h)); background:var(--line); overflow:hidden; border-radius:var(--rad,2px); }
+  .jg a::before { content:""; display:block; padding-top:calc(100% / var(--r)); }
+  .jg img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .jg .cap { position:absolute; left:0; right:0; bottom:0; padding:.2rem .4rem; font-size:.75rem; color:#fff; background:linear-gradient(transparent, rgba(0,0,0,.7)); opacity:0; transition:opacity .15s; }
+  .jg a:hover .cap, .jg a:focus-visible .cap { opacity:1; }
+  .jg.capall .cap { opacity:1; }
+  #status { position:sticky; bottom:.5rem; margin-top:1rem; padding:.5rem .8rem; background:var(--card); border:1px solid var(--acc); border-radius:.5rem; font:13px ui-monospace, Consolas, monospace; }
+  .mock { display:grid; gap:.4rem; max-width:34rem; }
+  .mock .fake { height:6rem; background:var(--line); border-radius:.4rem; display:grid; place-items:center; color:var(--mut); font-size:.85rem; }
+  .meta { display:flex; flex-wrap:wrap; gap:.3rem .5rem; align-items:center; }
+  .meta a.t { color:var(--acc); text-decoration:none; font-size:.9rem; }
+  .meta a.t:hover { text-decoration:underline; }
+  #chosen { width:100%; min-height:3.2rem; margin-top:.5rem; font:inherit; background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:.5rem; padding:.4rem; }
+  .row { display:flex; align-items:center; }
+</style>
+</head>
+<body>
+<h1>タグページ案</h1>
+<p class="note">変更内容: ランダムギャラリー (トップ・5.html) のタグのプルダウンを廃止。作品のタグ (#タグ) をタップすると <code>tag.html?tag=タグ名</code> へ。タグ別のファイルは作らず URL 変数で切替。タグページは同タグの作品をタイル状 (行の高さをそろえた horizontal masonry) に並べ、タップで <code>5.html?n=番号&amp;tag=タグ名</code> (ランダムギャラリーの個別ページ) へ。画像は実データ (<code>illusts/s/*.webp</code>、タグは <code>json/illust.csv</code> 由来) で、リンクはここでは遷移せず下の欄に行き先を表示します。</p>
+
+<div class="row">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <button class="pick" id="pick" type="button">この案を選ぶ</button>
+</div>
+<div class="panel" id="panel"></div>
+<div id="status">タイルをタップすると行き先が出ます</div>
+
+<h2>入口側 (トップ・5.html) の変更</h2>
+<p class="note">プルダウンを消し、「別の作品」ボタンと #タグ のリンクだけにします。タグはボタンではなくリンクで、タップするとタグページへ。</p>
+<div class="panel mock">
+  <div class="fake">作品画像 (タップで 5.html?n=…)</div>
+  <div class="meta"><span>No: 123</span><span>タイトル</span><span>2024-01-01</span>
+    <a class="t" href="#" data-tag="宇宙">#宇宙</a><a class="t" href="#" data-tag="風景">#風景</a></div>
+  <div><button type="button" class="chip" style="border-radius:.5rem">別の作品</button></div>
+</div>
+
+<h2>選んだ案をコピー</h2>
+<textarea id="chosen" readonly placeholder="「この案を選ぶ」を押すとここに入ります"></textarea>
+<button class="chip" id="copy" type="button" style="border-radius:.5rem;margin-top:.3rem">コピー</button>
+
+<script>
+const VARIANTS = [
+  { id:"A", name:"A 最小", desc:"見出しと件数だけ。行高 170px、隙間 4px。戻るリンクのみ。" },
+  { id:"B", name:"B タグ切替付き", desc:"上部に全タグのチップ (件数順)。タップで同じページ内で URL 変数だけ切替。行高 130px の詰めた並び。" },
+  { id:"C", name:"C キャプション・並び替え", desc:"各タイルに No. とタイトルを常時表示、新しい順/古い順/ランダムの切替。行高 210px、角丸。" }
+];
+let data = [], variant = "A", tag = "", sort = "new", seed = 1;
+const $ = (s) => document.querySelector(s);
+
+function tagList() {
+  const m = new Map();
+  data.forEach((d) => d.g.forEach((g) => m.set(g, (m.get(g) || 0) + 1)));
+  return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja"));
+}
+function items() {
+  let a = data.filter((d) => d.g.includes(tag));
+  if (variant === "C") {
+    if (sort === "new") a.sort((x, y) => y.n - x.n);
+    else if (sort === "old") a.sort((x, y) => x.n - y.n);
+    else { let s = seed; a = a.map((x) => [ (s = (s * 16807) % 2147483647), x ]).sort((p, q) => p[0] - q[0]).map((p) => p[1]); }
+  } else a.sort((x, y) => y.n - x.n);
+  return a;
+}
+function grid(a, h, gap, rad, cap) {
+  const g = document.createElement("div");
+  g.className = "jg" + (cap === "all" ? " capall" : "");
+  g.style.setProperty("--h", h + "px");
+  g.style.setProperty("--gap", gap + "px");
+  g.style.setProperty("--rad", rad + "px");
+  a.forEach((d) => {
+    const el = document.createElement("a");
+    const to = `5.html?n=${d.n}&tag=${encodeURIComponent(tag)}`;
+    el.href = "#"; el.style.setProperty("--r", (d.w / d.h).toFixed(4)); el.title = `No.${d.n} ${d.t}`;
+    el.innerHTML = `<img loading="lazy" alt="" src="../illusts/s/${d.n}.webp">` + (cap ? `<span class="cap">No.${d.n} ${d.t.replace(/</g, "&lt;")}</span>` : "");
+    el.addEventListener("click", (e) => { e.preventDefault(); $("#status").textContent = "→ " + to; });
+    g.appendChild(el);
+  });
+  return g;
+}
+function render() {
+  const p = $("#panel"); p.replaceChildren();
+  const a = items();
+  const u = document.createElement("p"); u.className = "url";
+  u.textContent = "tag.html?tag=" + encodeURIComponent(tag) + `  (${tag})`; p.appendChild(u);
+  const head = document.createElement("div"); head.className = "head";
+  head.innerHTML = `<span class="tag">#${tag}</span><span class="cnt">${a.length} 作品</span><a href="#">ランダムに見る → 5.html?tag=${encodeURIComponent(tag)}</a>`;
+  head.querySelector("a").addEventListener("click", (e) => { e.preventDefault(); $("#status").textContent = "→ 5.html?tag=" + encodeURIComponent(tag); });
+  if (variant === "C") {
+    const s = document.createElement("span"); s.className = "sort";
+    [["new", "新しい順"], ["old", "古い順"], ["rnd", "ランダム"]].forEach(([k, l]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = l; b.setAttribute("aria-pressed", sort === k);
+      b.onclick = () => { sort = k; seed = (seed * 7 + 3) % 1000 + 1; render(); }; s.appendChild(b);
+    });
+    head.appendChild(s);
+  }
+  p.appendChild(head);
+  if (variant === "B") {
+    const c = document.createElement("div"); c.className = "chips";
+    tagList().forEach(([g, n]) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = `${g} ${n}`;
+      if (g === tag) b.setAttribute("aria-current", "true");
+      b.onclick = () => { tag = g; render(); }; c.appendChild(b);
+    });
+    p.appendChild(c);
+  }
+  p.appendChild(variant === "A" ? grid(a, 170, 4, 2, false) : variant === "B" ? grid(a, 130, 2, 0, false) : grid(a, 210, 6, 8, "all"));
+  const back = document.createElement("p"); back.className = "note"; back.innerHTML = variant === "A" || variant === "C" ? "← <a href='#' style='color:var(--acc)'>トップへ戻る</a>" : ""; p.appendChild(back);
+}
+function tabs() {
+  const t = $("#tabs"); t.replaceChildren();
+  VARIANTS.forEach((v) => {
+    const b = document.createElement("button"); b.type = "button"; b.role = "tab"; b.textContent = v.name; b.setAttribute("aria-selected", v.id === variant);
+    b.onclick = () => { variant = v.id; tabs(); render(); };
+    t.appendChild(b);
+  });
+  const d = document.createElement("span"); d.className = "note"; d.style.alignSelf = "center"; d.textContent = VARIANTS.find((v) => v.id === variant).desc; t.appendChild(d);
+}
+$("#pick").onclick = () => {
+  const v = VARIANTS.find((x) => x.id === variant);
+  $("#chosen").value = `タグページ: ${v.name} (${v.desc}) を採用。プルダウン廃止、タグタップで tag.html?tag=、画像タップで 5.html?n=&tag=`;
+};
+$("#copy").onclick = () => { const t = $("#chosen"); if (t.value) navigator.clipboard.writeText(t.value); };
+document.querySelectorAll(".mock a.t").forEach((a) => a.addEventListener("click", (e) => {
+  e.preventDefault(); $("#status").textContent = "→ tag.html?tag=" + encodeURIComponent(a.dataset.tag);
+}));
+fetch("tag-page-data.json").then((r) => r.json()).then((j) => { data = j; tag = tagList()[0][0]; tabs(); render(); })
+  .catch((e) => { $("#panel").textContent = "データを読み込めません: " + e.message; });
+</script>
+</body>
+</html>
