@@ -1,0 +1,20 @@
+# 改行はリポジトリ内で LF に統一する (作業ツリーの改行は各自の設定に従う)
+* text=auto
+
+# バイナリは変換しない
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.glb binary
+*.fbx binary
+*.mp3 binary
+*.mid binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
