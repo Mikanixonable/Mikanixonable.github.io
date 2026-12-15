@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ランダムギャラリーの見た目案 (モノトーン / 縦スクロールなし)</title>
+<style>
+  /* task-tree の tokens.css に合わせた配色: 地 #0d0d0d / 面 #1c1c1e / 部品 #2a2a30 / 文字 #ececec #a1a1a8 */
+  :root { --s0:#0d0d0d; --s1:#1c1c1e; --s2:#2a2a30; --s3:#34343b; --fg:#ececec; --fg2:#a1a1a8; --fg3:#74747c;
+          --line:rgba(255,255,255,.10); --fill:rgba(255,255,255,.08); --glass:rgba(22,22,26,.58); --glass-edge:rgba(255,255,255,.14); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--s0); color:var(--fg); font:15px/1.5 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+  body { padding:12px; display:grid; gap:10px; justify-items:center; }
+  .doc { width:min(780px,100%); }
+  h1 { font-size:1.1rem; margin:.2rem 0; }
+  p.note { color:var(--fg2); font-size:.85rem; margin:.2rem 0 .6rem; }
+  .ctl { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:.4rem 0; }
+  .pill { font:inherit; font-size:14px; color:var(--fg); background:var(--s1); border:0; border-radius:999px; padding:7px 14px; cursor:pointer; }
+  .pill[aria-pressed="true"], .pill[aria-selected="true"] { background:var(--fg); color:var(--s0); }
+  .pill.go { margin-left:auto; }
+  .stagewrap { display:grid; gap:8px; justify-items:center; width:100%; }
+  .phone { width:min(390px,100%); height:min(720px, calc(100dvh - 190px)); min-height:420px; border:1px solid var(--line); border-radius:28px; overflow:hidden; position:relative; background:var(--s0); }
+  #verdict { font:12px ui-monospace, Consolas, monospace; color:var(--fg2); }
+  #verdict b { color:#30d158; font-weight:600; }
+  #verdict b.ng { color:#ff453a; }
+
+  /* ---- 共通: viewer は画面 (dvh) ぴったりの縦 flex。画像だけが縮み、本文は伸びない = 縦スクロールが出ない ---- */
+  .v { height:100%; display:flex; flex-direction:column; overflow:hidden; background:var(--s0); }
+  .stage { flex:1 1 0; min-height:0; display:grid; place-items:center; padding:8px; position:relative; }
+  .stage img { max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; border-radius:12px; display:block; background:var(--s1); }
+  .bar { flex:none; padding:8px 12px calc(10px + env(safe-area-inset-bottom)); display:grid; gap:8px; }
+  .row { display:flex; align-items:center; gap:8px; min-width:0; }
+  .info { color:var(--fg2); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1; }
+  .info b { color:var(--fg); font-weight:600; }
+  /* タグは折り返さず横スクロール (高さを固定して縦に伸ばさない) */
+  .tags { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; flex:none; }
+  .tags::-webkit-scrollbar { display:none; }
+  .tag { flex:none; color:var(--fg); text-decoration:none; background:var(--s1); border-radius:999px; padding:4px 11px; font-size:13px; }
+  .tag:active { background:var(--s3); }
+  .btn { font:inherit; font-size:15px; color:var(--s0); background:var(--fg); border:0; border-radius:999px; padding:10px 20px; cursor:pointer; flex:none; }
+  .btn.sub { color:var(--fg); background:var(--s2); }
+  .ico { font:inherit; width:40px; height:40px; border:0; border-radius:999px; background:var(--s2); color:var(--fg); cursor:pointer; flex:none; font-size:16px; }
+
+  /* A: 下に細い操作バー */
+  .vA .bar { background:var(--s0); }
+
+  /* B: 画像が全面、操作は半透明ガラスで重ねる (画像タップで隠す) */
+  .vB { position:relative; }
+  .vB .stage { position:absolute; inset:0; padding:0; }
+  .vB .stage img { position:absolute; inset:0; border-radius:0; width:100%; height:100%; max-width:none; max-height:none; }
+  .vB .bar { position:absolute; left:0; right:0; bottom:0; margin:10px; padding:10px; background:var(--glass); border:1px solid var(--glass-edge); border-radius:22px; backdrop-filter:blur(28px) saturate(160%); -webkit-backdrop-filter:blur(28px) saturate(160%); transition:opacity .2s, transform .2s; }
+  .vB.hide .bar { opacity:0; transform:translateY(12px); pointer-events:none; }
+  .vB .tag { background:rgba(255,255,255,.1); }
+
+  /* C: 詳細は引き出し (ボトムシート)。通常は番号・ランダムのみで最小 */
+  .vC .bar { background:var(--s0); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; max-height:70%; overflow:auto; background:var(--s1); border-radius:22px 22px 0 0; padding:14px 16px calc(16px + env(safe-area-inset-bottom)); transform:translateY(105%); transition:transform .22s; box-shadow:0 -10px 30px rgba(0,0,0,.5); display:grid; gap:8px; font-size:14px; }
+  .sheet.open { transform:none; }
+  .sheet dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; }
+  .sheet dt { color:var(--fg3); } .sheet dd { margin:0; color:var(--fg); overflow-wrap:anywhere; }
+  .sheet .tags { flex-wrap:wrap; overflow:visible; }
+  .grab { width:38px; height:4px; border-radius:2px; background:var(--s3); margin:0 auto 4px; }
+
+  textarea { width:100%; min-height:3rem; background:var(--s1); color:var(--fg); border:1px solid var(--line); border-radius:12px; padding:8px; font:inherit; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>ランダムギャラリーの見た目案</h1>
+  <p class="note">対象はトップ (Random Gallery) と <code>5.html</code>。モノトーン (task-tree の黒基調・角丸ピル) にし、画面は <code>100dvh</code> の縦 flex で固定して、画像だけが縮みます。縦長・横長・正方形のどれでも本文が縦にあふれず、スマホで縦スクロールが出ません。タグは折り返さず横スクロール。タグをタップするとタグページ (<code>tag.html?tag=</code>) へ。画像は実データ (サムネイル) です。</p>
+
+  <div class="ctl" id="vtabs"></div>
+  <div class="ctl" id="atabs"></div>
+  <div class="stagewrap">
+    <div class="phone" id="phone"></div>
+    <div id="verdict"></div>
+  </div>
+  <div class="ctl"><button class="pill go" id="pick" type="button">この案を選ぶ</button></div>
+  <textarea id="chosen" readonly placeholder="「この案を選ぶ」を押すとここに入ります"></textarea>
+  <button class="pill" id="copy" type="button">コピー</button>
+</div>
+
+<script>
+const VARIANTS = [
+  { id:"A", name:"A 下バー", desc:"画像の下に情報行・タグ・ボタンを積む。最も素直。" },
+  { id:"B", name:"B 全面+ガラス", desc:"画像を全面に出し、操作は半透明の板。画像タップで操作を隠せる。縦横どちらも最大表示。" },
+  { id:"C", name:"C 最小+引き出し", desc:"通常は No.・タイトル・ボタンだけ。ⓘで詳細 (リンク・サイズ・日付・説明・全タグ) が下から出る。" }
+];
+const ASPECTS = [["any","ランダム"],["tall","縦長"],["wide","横長"],["sq","正方形"]];
+let data = [], variant = "A", aspect = "any", cur = null;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+function pool() {
+  return data.filter((d) => {
+    const r = d.w / d.h;
+    return aspect === "any" || (aspect === "tall" && r < 0.7) || (aspect === "wide" && r > 1.5) || (aspect === "sq" && r > 0.9 && r < 1.1);
+  });
+}
+function pickNext() {
+  const p = pool(); if (!p.length) return;
+  let n; do { n = p[Math.floor(Math.random() * p.length)]; } while (p.length > 1 && cur && n.n === cur.n);
+  cur = n; render();
+}
+function tagsHTML(d) { return d.g.map((g) => `<a class="tag" href="#" data-tag="${esc(g)}">#${esc(g)}</a>`).join(""); }
+function render() {
+  const d = cur, ph = $("#phone");
+  if (!d) return;
+  const img = `<div class="stage"><img alt="No.${d.n}" src="../illusts/s/${d.n}.webp"></div>`;
+  const info = `<span class="info"><b>No.${d.n}</b> ${esc(d.t)}</span>`;
+  const tg = d.g.length ? `<div class="tags">${tagsHTML(d)}</div>` : "";
+  if (variant === "A") {
+    ph.innerHTML = `<div class="v vA">${img}<div class="bar">${tg}<div class="row">${info}<button class="btn" id="next">ランダム</button></div></div></div>`;
+  } else if (variant === "B") {
+    ph.innerHTML = `<div class="v vB" id="vb">${img}<div class="bar">${tg}<div class="row">${info}<button class="btn" id="next">ランダム</button></div></div></div>`;
+    $("#vb .stage").addEventListener("click", () => $("#vb").classList.toggle("hide"));
+  } else {
+    ph.innerHTML = `<div class="v vC">${img}<div class="bar"><div class="row">${info}<button class="ico" id="more" aria-label="詳細">ⓘ</button><button class="btn" id="next">ランダム</button></div></div>
+      <div class="sheet" id="sheet"><div class="grab"></div><dl><dt>No.</dt><dd>${d.n}</dd><dt>title</dt><dd>${esc(d.t) || "-"}</dd><dt>w×h</dt><dd>${d.w}×${d.h}</dd><dt>link</dt><dd>illusts/${d.n}.png</dd></dl>${tg}</div></div>`;
+    $("#more").onclick = () => $("#sheet").classList.toggle("open");
+    $("#sheet .grab").onclick = () => $("#sheet").classList.remove("open");
+  }
+  $("#next").onclick = pickNext;
+  ph.querySelectorAll(".tag").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); $("#verdict").textContent = "→ tag.html?tag=" + encodeURIComponent(a.dataset.tag); }));
+  const im = ph.querySelector("img");
+  im.addEventListener("load", check); check();
+}
+function check() {
+  const v = $("#phone .v"); if (!v) return;
+  const ok = v.scrollHeight <= v.clientHeight + 1 && v.scrollWidth <= v.clientWidth + 1;
+  $("#verdict").innerHTML = `縦スクロール: ${ok ? "<b>なし</b>" : "<b class='ng'>あり</b>"}  (内容 ${v.scrollHeight}px / 画面 ${v.clientHeight}px)　画像 ${cur.w}×${cur.h}`;
+}
+function tabs() {
+  const v = $("#vtabs"); v.replaceChildren();
+  VARIANTS.forEach((x) => { const b = document.createElement("button"); b.className = "pill"; b.textContent = x.name; b.setAttribute("aria-selected", x.id === variant); b.onclick = () => { variant = x.id; tabs(); render(); }; v.appendChild(b); });
+  const dsc = document.createElement("span"); dsc.className = "note"; dsc.style.margin = "0"; dsc.textContent = VARIANTS.find((x) => x.id === variant).desc; v.appendChild(dsc);
+  const a = $("#atabs"); a.replaceChildren();
+  const lab = document.createElement("span"); lab.className = "note"; lab.style.margin = "0"; lab.textContent = "試す画像:"; a.appendChild(lab);
+  ASPECTS.forEach(([k, l]) => { const b = document.createElement("button"); b.className = "pill"; b.textContent = l; b.setAttribute("aria-pressed", k === aspect); b.onclick = () => { aspect = k; tabs(); pickNext(); }; a.appendChild(b); });
+}
+$("#pick").onclick = () => { const v = VARIANTS.find((x) => x.id === variant); $("#chosen").value = `ランダムギャラリーの見た目: ${v.name} (${v.desc}) を採用。モノトーン、dvh固定で縦スクロールなし`; };
+$("#copy").onclick = () => { const t = $("#chosen"); if (t.value) navigator.clipboard.writeText(t.value); };
+addEventListener("resize", check);
+fetch("tag-page-data.json").then((r) => r.json()).then((j) => { data = j; tabs(); pickNext(); })
+  .catch((e) => { $("#phone").textContent = "データを読み込めません: " + e.message; });
+</script>
+</body>
+</html>
