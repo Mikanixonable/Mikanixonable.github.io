@@ -303,7 +303,7 @@ powerd by GitHub Chart API
 <a href="https://licjar.xyz"><img src="https://licjar.xyz/images/banner.svg" width=200 height=40 /></a>
 [notolitary](https://notolyte.github.io/)
 <a href="https://ideoaves.github.io"><img src="https://ideoaves.github.io/img/banner.png" width="200" height="40" alt="ideoaves" /></a>
-[enden.moe](https://enden.moe)
+<a href="https://enden.moe/"><img src="https://enden.moe/banner/enden-moe-banner.webp" alt="enden.moe" width="200" height="40"></a>
 [点々公社](https://h6i.org/)
 [ふぁぼんのホームページ](https://fabon.info)
 [SnO2WMaN.net](https://sno2wman.net/)
