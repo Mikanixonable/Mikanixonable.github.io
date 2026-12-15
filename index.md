@@ -54,29 +54,108 @@ categories: main
 ### Random Gallery(クリックで詳細に飛びます)
 
 <style>
-  .randomGallery img {
+  /* モノトーンのカード。高さは画面に収まる範囲で固定し、画像は contain。操作板は画像の下に重ならないよう余白を取る */
+  .randomGallery {
+    position: relative;
+    height: min(72dvh, 560px);
+    min-height: 320px;
+    overflow: hidden;
+    background: #0d0d0d;
+    color: #ececec;
+    border-radius: 18px;
+    --pb: 0px;
+  }
+
+  .randomGallery #randomgLink {
+    position: absolute;
+    inset: 0 0 var(--pb) 0;
+  }
+
+  .randomGallery #randomgImage {
     display: block;
-    margin: 0 auto;
-    max-width: 100%;
-    max-height: 75vh;
-    width: auto;
-    height: auto;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    object-fit: contain;
   }
 
   .randomGallery img[hidden] {
     display: none;
   }
 
-  .randomGalleryControls {
+  .randomGalleryBar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    gap: 8px;
+    margin: 10px;
+    padding: 10px;
+    background: rgba(22, 22, 26, .58);
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 22px;
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    backdrop-filter: blur(28px) saturate(160%);
+  }
+
+  .randomGalleryRow {
     display: flex;
     align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  #randomgMeta {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: #a1a1a8;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #randomgMeta b {
+    color: #ececec;
+    font-weight: 600;
+  }
+
+  #randomgTags {
+    display: flex;
     flex-wrap: wrap;
-    gap: 0.4em;
+    gap: 6px;
+  }
+
+  #randomgTags:empty {
+    display: none;
   }
 
   .randomGalleryTag {
-    font-size: 0.85em;
-    padding: 0 0.3em;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 4px 11px;
+    color: #ececec;
+    font-size: 13px;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, .1);
+    border-radius: 999px;
+  }
+
+  #randomgNext {
+    flex: none;
+    padding: 10px 20px;
+    color: #0d0d0d;
+    font: inherit;
+    font-size: 15px;
+    background: #ececec;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
   }
 </style>
 
@@ -84,18 +163,24 @@ categories: main
   <a id="randomgLink" href="./5.html">
     <img id="randomgImage" alt="" decoding="async" loading="lazy" hidden>
   </a>
-  <p id="randomgMeta">作品データを読み込んでいます</p>
-  <p class="randomGalleryControls">
-    <button id="randomgNext" type="button">別の作品</button>
-  </p>
-  <noscript><p><a href="./5.html">イラストランダム表示</a>はJavaScriptで動作します</p></noscript>
+  <div id="randomgBar" class="randomGalleryBar">
+    <div id="randomgTags"></div>
+    <div class="randomGalleryRow">
+      <p id="randomgMeta">作品データを読み込んでいます</p>
+      <button id="randomgNext" type="button">ランダム</button>
+    </div>
+  </div>
 </div>
+<noscript><p><a href="./5.html">イラストランダム表示</a>はJavaScriptで動作します</p></noscript>
 <script src="./js/illust-gallery.js"></script>
 <script>
 (function () {
   const image = document.getElementById("randomgImage");
   const link = document.getElementById("randomgLink");
   const meta = document.getElementById("randomgMeta");
+  const gallery = document.getElementById("randomg");
+  const bar = document.getElementById("randomgBar");
+  const tagsBox = document.getElementById("randomgTags");
   const nextButton = document.getElementById("randomgNext");
   let illustrations = [];
   let current = null;
@@ -105,13 +190,10 @@ categories: main
     return IllustGallery.filterByTag(illustrations, "", missing);
   }
 
-  function appendTextMeta(parts) {
-    meta.replaceChildren();
-    parts.forEach((part, index) => {
-      if (index > 0) meta.appendChild(document.createTextNode(" "));
-      meta.appendChild(part);
-    });
+  function fitImage() {
+    gallery.style.setProperty("--pb", `${bar.offsetHeight + 20}px`);
   }
+  new ResizeObserver(fitImage).observe(bar);
 
   function render(item) {
     current = item;
@@ -119,21 +201,19 @@ categories: main
     image.hidden = false;
     image.src = IllustGallery.imagePath(item, "./illusts/");
     image.alt = item.title ? `No.${item.numText} ${item.title}` : `No.${item.numText}`;
-    image.width = item.width;
-    image.height = item.height;
 
-    const parts = [document.createTextNode(`No: ${item.numText}`)];
-    if (item.title) parts.push(document.createTextNode(item.title));
-    const dateInfo = IllustGallery.getDateInfo(item);
-    if (dateInfo.value) parts.push(document.createTextNode(dateInfo.value));
-    item.tags.forEach((tag) => {
+    meta.replaceChildren();
+    const no = document.createElement("b");
+    no.textContent = `No.${item.numText}`;
+    meta.append(no, item.title ? ` ${item.title}` : "");
+    tagsBox.replaceChildren(...item.tags.map((tag) => {
       const tagLink = document.createElement("a");
       tagLink.className = "randomGalleryTag";
       tagLink.href = `./tag.html?tag=${encodeURIComponent(tag)}`;
       tagLink.textContent = `#${tag}`;
-      parts.push(tagLink);
-    });
-    appendTextMeta(parts);
+      return tagLink;
+    }));
+    fitImage();
   }
 
   function renderChoice() {
@@ -142,6 +222,7 @@ categories: main
     if (!selected) {
       current = null;
       image.hidden = true;
+      tagsBox.replaceChildren();
       meta.textContent = "作品がありません";
       return;
     }
