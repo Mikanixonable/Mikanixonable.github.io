@@ -116,21 +116,15 @@
     filter: brightness(1.15);
   }
 
-  #tagSelect {
-    width: 100%;
-    min-height: 2.6rem;
-    box-sizing: border-box;
-    padding: 0.2rem 0.5rem;
-    background: var(--b2);
-    color: var(--c2);
-    border: 1px solid var(--b3);
-    border-radius: 0.5rem;
-    font-size: 1rem;
+  #tagFilter {
+    margin: 0;
+    font-size: 0.9rem;
   }
 
-  .tagButton {
-    padding: 0 0.5em;
+  .tagLink {
+    display: inline-block;
     margin: 0.1em;
+    padding: 0 0.5em;
     font-size: 0.9em;
   }
 
@@ -171,9 +165,7 @@
       </div>
 
       <div class="controls">
-        <select id="tagSelect" aria-label="タグで絞り込む">
-          <option value="">すべてのタグ</option>
-        </select>
+        <p id="tagFilter" hidden></p>
         <input type="button" class="button" id="randomButton" value="ランダム" />
       </div>
 
@@ -190,8 +182,9 @@
   const imgDiv = document.getElementById("imgDiv");
   const imgMeta = document.getElementById("imgMeta");
   const numInput = document.getElementById("numInput");
-  const tagSelect = document.getElementById("tagSelect");
+  const tagFilter = document.getElementById("tagFilter");
   const randomButton = document.getElementById("randomButton");
+  let activeTag = "";
   let illustrations = [];
   let current = null;
   let lastSelectionRandom = false;
@@ -202,18 +195,31 @@
   }
 
   function availableItems() {
-    return IllustGallery.filterByTag(illustrations, tagSelect.value, missing);
+    return IllustGallery.filterByTag(illustrations, activeTag, missing);
   }
 
-  function fillTags() {
-    IllustGallery.fillTagSelect(tagSelect, illustrations);
+  function tagPageURL(tag) {
+    return `tag.html?tag=${encodeURIComponent(tag)}`;
+  }
+
+  function renderTagFilter() {
+    tagFilter.replaceChildren();
+    tagFilter.hidden = !activeTag;
+    if (!activeTag) return;
+    const link = document.createElement("a");
+    link.href = tagPageURL(activeTag);
+    link.textContent = `#${activeTag}`;
+    const clear = document.createElement("a");
+    clear.href = "?";
+    clear.textContent = "解除";
+    tagFilter.append(link, " の作品から表示中 (", clear, ")");
   }
 
   function updateNumberInURL(numText) {
     const url = new URL(window.location.href);
     url.searchParams.set("n", numText);
-    if (tagSelect.value) {
-      url.searchParams.set("tag", tagSelect.value);
+    if (activeTag) {
+      url.searchParams.set("tag", activeTag);
     } else {
       url.searchParams.delete("tag");
     }
@@ -250,17 +256,13 @@
     imgMeta.appendChild(row);
   }
 
-  function makeTagButton(tag) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "tagButton";
-    button.textContent = `#${tag}`;
-    button.title = `${tag} の作品をランダム表示`;
-    button.addEventListener("click", () => {
-      tagSelect.value = tag;
-      randomize();
-    });
-    return button;
+  function makeTagLink(tag) {
+    const link = document.createElement("a");
+    link.className = "tagLink";
+    link.href = tagPageURL(tag);
+    link.textContent = `#${tag}`;
+    link.title = `${tag} の作品一覧`;
+    return link;
   }
 
   function renderIllustration(item, options = {}) {
@@ -289,7 +291,7 @@
     const dateInfo = IllustGallery.getDateInfo(item);
     if (dateInfo.value) appendMetaRow(dateInfo.label, [document.createTextNode(dateInfo.value)]);
     if (item.twitter) appendMetaRow("twitter", [makeLink(item.twitter, "twitter")]);
-    if (item.tags.length > 0) appendMetaRow("tags", item.tags.map(makeTagButton));
+    if (item.tags.length > 0) appendMetaRow("tags", item.tags.map(makeTagLink));
     if (item.description) appendMetaRow("description", [document.createTextNode(item.description)]);
 
     updateURL(item);
@@ -346,7 +348,6 @@
   numInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") showRequestedNumber();
   });
-  tagSelect.addEventListener("change", randomize);
   randomButton.addEventListener("click", randomize);
 
   IllustGallery.load("json/illust.csv").then((items) => {
@@ -356,12 +357,12 @@
       return;
     }
 
-    fillTags();
     const params = new URL(window.location.href).searchParams;
     const requestedTag = params.get("tag");
     if (requestedTag && IllustGallery.collectTags(illustrations).some(({ tag }) => tag === requestedTag)) {
-      tagSelect.value = requestedTag;
+      activeTag = requestedTag;
     }
+    renderTagFilter();
 
     const requested = params.get("n");
     if (requested) {

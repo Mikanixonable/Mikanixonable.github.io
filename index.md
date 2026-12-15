@@ -74,14 +74,9 @@ categories: main
     gap: 0.4em;
   }
 
-  .randomGalleryControls select {
-    max-width: 100%;
-    padding: 0.25em;
-  }
-
-  .randomGalleryTagButton {
+  .randomGalleryTag {
     font-size: 0.85em;
-    padding: 0 0.5em;
+    padding: 0 0.3em;
   }
 </style>
 
@@ -91,9 +86,6 @@ categories: main
   </a>
   <p id="randomgMeta">作品データを読み込んでいます</p>
   <p class="randomGalleryControls">
-    <select id="randomgTag" aria-label="タグで絞り込む">
-      <option value="">すべてのタグ</option>
-    </select>
     <button id="randomgNext" type="button">別の作品</button>
   </p>
   <noscript><p><a href="./5.html">イラストランダム表示</a>はJavaScriptで動作します</p></noscript>
@@ -104,18 +96,13 @@ categories: main
   const image = document.getElementById("randomgImage");
   const link = document.getElementById("randomgLink");
   const meta = document.getElementById("randomgMeta");
-  const tagSelect = document.getElementById("randomgTag");
   const nextButton = document.getElementById("randomgNext");
   let illustrations = [];
   let current = null;
   const missing = new Set();
 
   function availableItems() {
-    return IllustGallery.filterByTag(illustrations, tagSelect.value, missing);
-  }
-
-  function fillTags() {
-    IllustGallery.fillTagSelect(tagSelect, illustrations);
+    return IllustGallery.filterByTag(illustrations, "", missing);
   }
 
   function appendTextMeta(parts) {
@@ -128,9 +115,7 @@ categories: main
 
   function render(item) {
     current = item;
-    const params = new URLSearchParams({ n: item.numText });
-    if (tagSelect.value) params.set("tag", tagSelect.value);
-    link.href = `./5.html?${params.toString()}`;
+    link.href = `./5.html?n=${encodeURIComponent(item.numText)}`;
     image.hidden = false;
     image.src = IllustGallery.imagePath(item, "./illusts/");
     image.alt = item.title ? `No.${item.numText} ${item.title}` : `No.${item.numText}`;
@@ -142,15 +127,11 @@ categories: main
     const dateInfo = IllustGallery.getDateInfo(item);
     if (dateInfo.value) parts.push(document.createTextNode(dateInfo.value));
     item.tags.forEach((tag) => {
-      const tagButton = document.createElement("button");
-      tagButton.type = "button";
-      tagButton.className = "randomGalleryTagButton";
-      tagButton.textContent = `#${tag}`;
-      tagButton.addEventListener("click", () => {
-        tagSelect.value = tag;
-        renderChoice();
-      });
-      parts.push(tagButton);
+      const tagLink = document.createElement("a");
+      tagLink.className = "randomGalleryTag";
+      tagLink.href = `./tag.html?tag=${encodeURIComponent(tag)}`;
+      tagLink.textContent = `#${tag}`;
+      parts.push(tagLink);
     });
     appendTextMeta(parts);
   }
@@ -161,7 +142,7 @@ categories: main
     if (!selected) {
       current = null;
       image.hidden = true;
-      meta.textContent = "このタグの作品はありません";
+      meta.textContent = "作品がありません";
       return;
     }
     render(selected);
@@ -172,12 +153,10 @@ categories: main
     missing.add(current.num);
     renderChoice();
   });
-  tagSelect.addEventListener("change", renderChoice);
   nextButton.addEventListener("click", renderChoice);
 
   IllustGallery.load("./json/illust.csv").then((items) => {
     illustrations = items.filter((item) => IllustGallery.hasImage(item) && item.num > 0);
-    fillTags();
     renderChoice();
   }).catch((error) => {
     console.error("作品データの読み込みエラー:", error);

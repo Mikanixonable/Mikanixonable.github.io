@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>タグ別イラスト一覧</title>
+  <meta content="タグごとのイラスト一覧。?tag=タグ名 で切り替える" genre="illust">
+  <link rel="stylesheet" href="js/style.css">
+
+<style>
+  body {
+    display: block;
+    box-sizing: border-box;
+    min-height: 100vh;
+    padding: clamp(0.75rem, 2vw, 1.5rem);
+    background: var(--c1);
+    color: var(--c2);
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 16px;
+  }
+
+  main {
+    width: min(1600px, 100%);
+    margin: 0 auto;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+    margin-bottom: 0.6rem;
+  }
+
+  #tagName {
+    margin: 0;
+    font-size: 1.4rem;
+  }
+
+  #tagCount {
+    color: var(--c7);
+  }
+
+  #chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .chip {
+    padding: 0.1rem 0.6rem;
+    font-size: 0.85rem;
+    color: var(--c2);
+    text-decoration: none;
+    background: var(--b2);
+    border: 1px solid var(--b3);
+    border-radius: 99px;
+  }
+
+  .chip[aria-current="true"] {
+    background: var(--c3);
+    border-color: var(--c3);
+  }
+
+  /* horizontal masonry: 行の高さをそろえ、幅は縦横比で伸縮する。最終行は広げない */
+  #grid {
+    --h: 130px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  #grid::after {
+    content: "";
+    flex-grow: 1e6;
+  }
+
+  #grid a {
+    position: relative;
+    display: block;
+    flex-grow: var(--r);
+    flex-basis: calc(var(--r) * var(--h));
+    overflow: hidden;
+    background: var(--b3);
+  }
+
+  #grid a::before {
+    content: "";
+    display: block;
+    padding-top: calc(100% / var(--r));
+  }
+
+  #grid img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  nav {
+    margin-top: 1rem;
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+
+<body>
+  <main>
+    <header>
+      <h1 id="tagName"></h1>
+      <span id="tagCount"></span>
+    </header>
+    <div id="chips"></div>
+    <div id="grid"></div>
+    <nav>
+      <a href="./">ホーム</a> / <a href="./129">絵ハブ</a> / <a href="./5.html">ランダム表示</a>
+    </nav>
+  </main>
+
+<script src="js/illust-gallery.js"></script>
+<script>
+(function () {
+  const tagName = document.getElementById("tagName");
+  const tagCount = document.getElementById("tagCount");
+  const chips = document.getElementById("chips");
+  const grid = document.getElementById("grid");
+  const tag = new URL(window.location.href).searchParams.get("tag") || "";
+
+  function tagURL(name) {
+    return `tag.html?tag=${encodeURIComponent(name)}`;
+  }
+
+  function renderChips(tags) {
+    tags.forEach(({ tag: name, count }) => {
+      const chip = document.createElement("a");
+      chip.className = "chip";
+      chip.href = tagURL(name);
+      chip.textContent = `${name} ${count}`;
+      if (name === tag) chip.setAttribute("aria-current", "true");
+      chips.appendChild(chip);
+    });
+  }
+
+  function renderGrid(items) {
+    grid.replaceChildren();
+    items.forEach((item) => {
+      const link = document.createElement("a");
+      link.href = `5.html?n=${encodeURIComponent(item.numText)}&tag=${encodeURIComponent(tag)}`;
+      link.style.setProperty("--r", (item.width / item.height).toFixed(4));
+      link.title = item.title ? `No.${item.numText} ${item.title}` : `No.${item.numText}`;
+      const img = document.createElement("img");
+      img.src = IllustGallery.thumbnailPath(item);
+      img.alt = link.title;
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.addEventListener("error", () => link.remove(), { once: true });
+      link.appendChild(img);
+      grid.appendChild(link);
+    });
+  }
+
+  tagName.textContent = tag ? `#${tag}` : "タグ";
+  document.title = tag ? `#${tag} - タグ別イラスト一覧` : "タグ別イラスト一覧";
+
+  IllustGallery.load("json/illust.csv").then((all) => {
+    const items = all.filter(IllustGallery.hasImage);
+    renderChips(IllustGallery.collectTags(items));
+    if (!tag) {
+      tagCount.textContent = "タグを選んでください";
+      return;
+    }
+    const matched = items.filter((item) => item.tags.includes(tag)).sort((a, b) => b.num - a.num);
+    tagCount.textContent = matched.length > 0 ? `${matched.length} 作品` : "このタグの作品はありません";
+    renderGrid(matched);
+  }).catch((error) => {
+    console.error("作品データの読み込みエラー:", error);
+    tagCount.textContent = "作品データを読み込めませんでした";
+  });
+})();
+</script>
+</body>
+
+</html>
