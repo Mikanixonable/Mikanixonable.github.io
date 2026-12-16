@@ -14,6 +14,7 @@
     .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; }
     .work { border: 1px solid #77808e; padding: 1.4rem; min-height: 220px; display: flex; flex-direction: column; background: rgba(255,255,255,.025); }
     .work h2 { margin: 0 0 .35rem; font-size: 1.45rem; font-weight: normal; }
+    .fav { width: 1.1em; height: 1.1em; margin-right: .45em; vertical-align: -.12em; border-radius: 3px; }
     .kind { margin: 0 0 1.5rem; font: .72rem/1.4 Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #aeb8c5; }
     .description { flex: 1; line-height: 1.7; }
     .actions { display: flex; gap: 1rem; margin-top: 1.4rem; font: .78rem Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
@@ -93,5 +94,26 @@
   </section>
 
   <footer>MIKANIXONABLE / バイブコ新世代カルテル</footer>
+  <script>
+    // 各作品のページが <link rel="icon"> を持っていれば、そのファビコンを題名の前に表示する (無ければ何も出さない)
+    document.querySelectorAll(".work").forEach(async (work) => {
+      const open = work.querySelector(".actions a");
+      if (!open) return;
+      try {
+        const response = await fetch(open.href);
+        if (!response.ok) return;
+        const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+        const link = doc.querySelector('link[rel~="icon"]');
+        const href = link && link.getAttribute("href");
+        if (!href) return;
+        const img = document.createElement("img");
+        img.className = "fav";
+        img.alt = "";
+        img.src = new URL(href, response.url).href;
+        img.addEventListener("error", () => img.remove());
+        work.querySelector("h2").prepend(img);
+      } catch (error) { /* 取得できなければファビコンなしで表示する */ }
+    });
+  </script>
 </body>
 </html>
