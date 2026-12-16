@@ -9,7 +9,7 @@ title: Notes
 * [2](./2)
 * [3](./3)
 
-[月面植物園top](..)
+[トップページへ](..)
 
 ~~~python
 import math
